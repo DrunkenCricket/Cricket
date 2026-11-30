@@ -1577,7 +1577,7 @@ function bracketsView() {
   const crates = (c) => Object.entries(c || {}).map(([t, n]) => n + " " + (t === "common" ? "" : t[0].toUpperCase() + t.slice(1) + " ") + (n === 1 ? "crate" : "crates")).join(", ");
   const real = B.ready ? '<a href="/bracket/card/results" target="_blank" style="display:block;margin:0 0 18px;text-decoration:none"><img src="/bracket/card/results.svg" alt="The real playoff bracket" loading="lazy" style="width:100%;border-radius:10px;display:block"></a>' : "";
   let body;
-  if (B.error) body = '<div class="empty">Couldn\'t load brackets. Refresh to try again.</div>';
+  if (B.error) body = '<div class="empty">Couldn\\'t load brackets. Refresh to try again.</div>';
   else if (!B.list.length) body = '<div class="empty">' + (B.ready ? "No brackets yet. Be the first: run /bracket in Discord." : "Brackets open when the playoff field is set after Week 18. Run /bracket in Discord then.") + '</div>';
   else body = (B.locked ? "" : '<p class="note">Picks can change until the first Wild Card kickoff' + (when ? ", " + esc(when) : "") + '. Run /bracket in Discord to make yours.</p>')
     + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px">' + B.list.map((b) => '<a href="/bracket/card/' + b.uid + '/' + b.n + '" target="_blank" style="display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);color:inherit;text-decoration:none">'
