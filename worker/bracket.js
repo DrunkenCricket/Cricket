@@ -4,7 +4,7 @@
 import { DIVS, computeSeeds } from "./seeding.js";
 export { DIVS, computeSeeds };
 
-export const BRACKET_COST = 50, MAX_BRACKETS = 5, PICK_RUTS = 40, PERFECT_RUTS = 40, TOTAL_RUTS = 100, SEED_RUTS = 20;
+export const BRACKET_COST = 50, MAX_BRACKETS = 5, PICK_RUTS = 40, PERFECT_RUTS = 40, TOTAL_RUTS = 100, SEED_RUTS = 20, SCORE_RUTS = 50, SWAP_RUTS = 20;
 export const CROWN = "head_crown_2026";
 const ESPN = "https://site.api.espn.com/apis";
 const WEEKS = [1, 2, 3, 5];                       // Wild Card, Divisional, Conference, Super Bowl (4 is the Pro Bowl)
@@ -135,8 +135,16 @@ export function cleanScores(f, P, raw = {}) {
 }
 
 /** Everything a bracket has earned so far: [{k, ruts, crates, item, why}], one entry per award key. */
-export function awards(f, P = {}, tiebreak = null, pred = null) {
+export function awards(f, P = {}, tiebreak = null, pred = null, scores = {}) {
   const seedHits = [];
+  // Predicted scores: the team's exact score pays SCORE_RUTS; the number its opponent scored instead pays SWAP_RUTS.
+  for (const [key, guess] of Object.entries(scores || {})) {
+    const r = "wdcs".indexOf(key[0]), t = key.slice(2), g = f.games.find((x) => x.r === r && x.state === "post" && x.teams.some((y) => y.t === t));
+    if (!g) continue;
+    const me = g.teams.find((y) => y.t === t), opp = g.teams.find((y) => y.t !== t), name = f.names[t] || t;
+    if (me.score === guess) seedHits.push({ k: "score:" + key, ruts: SCORE_RUTS, crates: {}, why: `Called ${name} scoring ${guess}` });
+    else if (opp && opp.score === guess) seedHits.push({ k: "score:" + key, ruts: SWAP_RUTS, crates: {}, why: `Right score, wrong team: ${guess} (${f.names[opp.t] || opp.t})` });
+  }
   if (f.final && pred) for (const c of ["A", "N"]) for (let s = 1; s <= 7; s++)
     if (pred[c]?.[s] && pred[c][s] === f.seeds[c][s]) seedHits.push({ k: "seed:" + c + s, ruts: SEED_RUTS, crates: {}, why: `Called the ${c === "A" ? "AFC" : "NFC"} ${s} seed: ${f.names[pred[c][s]] || pred[c][s]}` });
   const won = WEEKS.map((_, r) => new Set(f.games.filter((g) => g.r === r && g.state === "post").flatMap((g) => g.teams.filter((x) => x.win).map((x) => x.t))));
@@ -253,7 +261,7 @@ const done=[P.Aw0,P.Aw1,P.Aw2,P.Nw0,P.Nw1,P.Nw2].filter(Boolean).length,dd=[P.Ad
 const openN=D.predictor?D.predictor.games.filter((g)=>g.state!=="post").length:0,gpN=Object.keys(GP).length;
 let x='<div class="rounds"'+(D.predictor?' style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"':"")+">"+(D.predictor?'<button class="rd'+(SV?" on":"")+'" data-r="s"><b>Season</b><span>Set the standings</span><span>'+gpN+" of "+openN+" picked</span></button>":"")+R.map((l,i)=>'<button class="rd'+(i===round&&!SV?" on":"")+'" data-r="'+i+'"><b>'+l+"</b><span>"+PTS[i]+" + 40 RUTS</span><span>"+ds[i]+" of "+PER[i]+" picked</span></button>").join("")+"</div>";
 if(SV)x+=seasonHTML();else if(round<3)x+='<div class="confs">'+[["A","AFC"],["N","NFC"]].map(([c,n])=>'<div class="conf"><h2>'+n+"</h2>"+[0,1,2].slice(0,[3,2,1][round]).map((i)=>game(c+"wdc"[round]+i,round)).join("")
-+'<p class="note">'+(round===0?"The "+h(nm(f.seeds[c][1]))+" have the 1 seed and a bye. They host the lowest seed you send through.":round===1?"Calling both teams in a game pays 40 RUTS more.":"Your conference champ is your Super Bowl team.")+" Gray numbers are score estimates from this season. Type your own, and the higher score becomes your pick."+"</p></div>").join("")+"</div>";
++'<p class="note">'+(round===0?"The "+h(nm(f.seeds[c][1]))+" have the 1 seed and a bye. They host the lowest seed you send through.":round===1?"Calling both teams in a game pays 40 RUTS more.":"Your conference champ is your Super Bowl team.")+" Gray numbers are score estimates from this season. Type your own and the higher score becomes your pick. An exact score pays 50 RUTS, the right score on the wrong team 20."+"</p></div>").join("")+"</div>";
 else x+='<div class="sbw"><div class="note">Super Bowl LXI at SoFi Stadium. Calling each team pays 2 Legendary crates, the champion pays a Mythic crate and the 2026 Crown.</div>'+game("sb",3)
 +'<label class="tb">Tiebreak: total points scored (exact = 100 RUTS)<input id="tb" inputmode="numeric" maxlength="3" value="'+h(TB)+'"'+(D.locked?" disabled":"")+"></label></div>";
 const b=D.brackets.find((y)=>y.n===cur);

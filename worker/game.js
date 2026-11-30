@@ -952,7 +952,7 @@ export class Game extends DurableObject {
   async bracketView(uid) {
     const f = await this.bracketField(), season = f.season, locked = !!f.lock && Date.now() >= f.lock;
     const rows = this.all("SELECT b.*, u.name FROM brackets b LEFT JOIN users u ON u.id = b.user_id WHERE b.season=?", season);
-    const scored = rows.map((r) => { const b = this.seat(f, r); return { ...r, ...b, earned: sumAwards(awards(f, b.picks, r.tiebreak, b.pred)) }; });
+    const scored = rows.map((r) => { const b = this.seat(f, r); return { ...r, ...b, earned: sumAwards(awards(f, b.picks, r.tiebreak, b.pred, b.scores)) }; });
     const board = locked ? scored.map((r) => ({ name: shown(r.name), n: r.n, ruts: r.earned.ruts })).sort((a, b) => b.ruts - a.ruts).slice(0, 15) : [];
     const mine = scored.filter((r) => r.user_id === uid).sort((a, b) => a.n - b.n)
       .map((r) => ({ n: r.n, picks: r.picks, games: r.games, scores: r.scores, tiebreak: r.tiebreak, earned: locked ? r.earned : null }));
@@ -965,7 +965,7 @@ export class Game extends DurableObject {
   async bracketsPublic() {
     const f = await this.bracketField(), locked = !!f.lock && Date.now() >= f.lock;
     const list = this.all("SELECT b.*, u.name FROM brackets b LEFT JOIN users u ON u.id = b.user_id WHERE b.season=?", f.season).map((r) => {
-      const { picks, pred } = this.seat(f, r), e = locked ? sumAwards(awards(f, picks, r.tiebreak, pred)) : null;
+      const { picks, pred, scores } = this.seat(f, r), e = locked ? sumAwards(awards(f, picks, r.tiebreak, pred, scores)) : null;
       return { uid: r.user_id, name: shown(r.name) || "Ram", n: r.n, picks: Object.keys(picks).length, champ: picks.sb ? f.names[picks.sb] || picks.sb : null,
         ...(locked ? { ruts: e.ruts, crates: e.crates, crown: e.crown } : {}) };
     }).sort((a, b) => locked ? b.ruts - a.ruts || a.name.localeCompare(b.name) : a.name.localeCompare(b.name) || a.n - b.n);
@@ -977,7 +977,7 @@ export class Game extends DurableObject {
     if (uid === "results") return { f, picks: actualPicks(f), title: "The real bracket", sub: `${f.season} NFL playoffs` };
     const r = this.one("SELECT b.*, u.name FROM brackets b LEFT JOIN users u ON u.id = b.user_id WHERE b.season=? AND b.user_id=? AND b.n=?", f.season, uid, Number(n));
     if (!r) return null;
-    const b = this.seat(f, r), e = sumAwards(awards(f, b.picks, r.tiebreak, b.pred));
+    const b = this.seat(f, r), e = sumAwards(awards(f, b.picks, r.tiebreak, b.pred, b.scores));
     return { f: b.field, picks: b.picks, scores: b.scores, tiebreak: r.tiebreak, title: "Road to SoFi", sub: `${shown(r.name) || "Ram"}'s bracket #${r.n}${e.ruts ? ` - ${e.ruts} RUTS earned` : ""}` };
   }
   /** The share card for picks that aren't saved yet (See bracket). */
@@ -1031,7 +1031,7 @@ export class Game extends DurableObject {
     if (this.meta(`bracketFinals:${season}`) === mark) return;
     for (const r of this.all("SELECT * FROM brackets WHERE season=?", season)) {
       const b = this.seat(f, r);
-      for (const a of awards(f, b.picks, r.tiebreak, b.pred)) this.grant(`bracket:${season}:${r.user_id}:${r.n}:${a.k}`, r.user_id, a, `Bracket #${r.n}: ${a.why}`);
+      for (const a of awards(f, b.picks, r.tiebreak, b.pred, b.scores)) this.grant(`bracket:${season}:${r.user_id}:${r.n}:${a.k}`, r.user_id, a, `Bracket #${r.n}: ${a.why}`);
     }
     this.meta(`bracketFinals:${season}`, mark);
   }
