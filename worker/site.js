@@ -421,7 +421,7 @@ function ramPage(name, svg, look) {
 body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;padding:16px;box-sizing:border-box}
 main{max-width:520px;width:100%}h1{margin:0 0 12px;font-size:24px}.ram{border-radius:20px;overflow:hidden;line-height:0}.ram svg{width:100%;height:auto}
 ul{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:6px}li{background:var(--card);border-radius:10px;padding:8px 12px;display:flex;gap:8px}li b{color:var(--dim);min-width:90px}
-i{margin-left:auto;font-style:normal;font-size:12px;text-transform:uppercase}.common{color:#9aa3b2}.rare{color:#3b82f6}.epic{color:#a855f7}.legendary{color:#ffa300}.mythic{color:#ff4fd8}.secret{color:#5ee08f}
+i{margin-left:auto;font-style:normal;font-size:12px;text-transform:uppercase}.common{color:#9aa3b2}.rare{color:#3b82f6}.epic{color:#a855f7}.legendary{color:#ffa300}.mythic{color:#ff4fd8}.divine{color:#fff3c4;text-shadow:0 0 8px #ffd84a}.secret{color:#5ee08f}
 a{color:#ffc82c}</style></head><body><main><h1>🐏 ${esc(name)}'s Ram</h1><div class="ram">${svg}</div><ul>${worn}</ul>
 <p><a href="/">Pick'em board</a></p></main></body></html>`;
 }
@@ -633,7 +633,7 @@ function draw() {
   const count = (sl) => catalog.filter((i) => i[2] === sl && owned.has(i[0])).length + "/" + catalog.filter((i) => i[2] === sl).length;
   $("chips").innerHTML = ['<button data-f="all" class="' + (filter === "all" ? "on" : "") + '">✅ Owned (' + owned.size + ")</button>"].concat(sections.map((sl) =>
     '<button data-f="' + sl + '" class="' + (filter === sl ? "on" : "") + '">' + (ICON[sl] || "") + " " + h(SLOT[sl] || sl) + " <small>" + count(sl) + "</small></button>")).join("");
-  const order = { common: 0, rare: 1, epic: 2, legendary: 3, mythic: 4, secret: 5 };
+  const order = { common: 0, rare: 1, epic: 2, legendary: 3, mythic: 4, divine: 5, secret: 6 };
   const list = catalog.filter((i) => filter === "all" ? owned.has(i[0]) : i[2] === filter)
     .sort((a, b) => (owned.has(b[0]) - owned.has(a[0])) || (order[a[3]] - order[b[3]]));
   $("grid").innerHTML = list.length ? list.map(([id, name, slot, rarity]) => {
@@ -692,7 +692,7 @@ async function unbox() {
   await sleep(1100);
   reel.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300 }).finished.then(() => { reel.style.display = "none"; });
   // 3. the ram tries it on and celebrates (bigger for rarer pulls)
-  const big = ["epic", "legendary", "mythic", "secret"].includes(won.rarity);
+  const big = ["epic", "legendary", "mythic", "divine", "secret"].includes(won.rarity);
   img.src = ramSrc(won.id) + "?pose=" + (big ? "pose_roof" : "pose_td");
   img.animate([{ transform: "translateY(0) scale(1)" }, { transform: "translateY(-" + (big ? 22 : 12) + "%) scale(" + (big ? 1.08 : 1.03) + ")" }, { transform: "translateY(0) scale(1)" }],
     { duration: 480, iterations: big ? 4 : 2, easing: "ease-out" });

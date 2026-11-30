@@ -4,6 +4,8 @@
 
 import { TEXT } from "./textpaths.js";
 import { addHoliday } from "./holiday.js";
+import { addExpansion } from "./expansion.js";
+import { addDivine } from "./divine.js";
 
 const OUT = "#15172b";
 const S = `stroke="${OUT}" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"`;
@@ -26,6 +28,7 @@ export const RARITY = {
   epic: { label: "Epic", color: 0xa855f7, weight: 95, refund: 40 },
   legendary: { label: "Legendary", color: 0xffa300, weight: 22, refund: 100 },
   mythic: { label: "Mythic", color: 0xff4fd8, weight: 3, refund: 250 },
+  divine: { label: "Divine", color: 0xfff3c4, weight: 0.6, refund: 1000 },
 };
 
 export const ITEMS = {};
@@ -646,6 +649,13 @@ addHoliday({ item, txt, TEXT, OUT, S, S6, mirror, shirt: (dk, dname, rarity, d) 
   for (const [ck, cname] of CUTS) item(`shirt_${dk}_${ck}`, `${dname.replace(/ (Tee|Jersey|Shirt|Sweater)$/, "")} ${dname.endsWith("Sweater") ? "Sweater " : ""}${cname}`.replace("Sweater Short Sleeve", "Sweater").replace("Sweater Long Sleeve", "Sweater (Long)").replace("Sweater Tank", "Sweater Vest"), "shirt", rarity, { design: d, cut: ck });
 } });
 
+// catalog expansion (every slot to 26/10/8/5/3) - see expansion.js
+addExpansion({ item, txt, TEXT, OUT, S, S6, mirror, sparkle, BLUE, GOLD, POSES, ITEMS, pat, solid, rays, stars, capArt, beanieArt, glasses, grillArt, ring, chain,
+  bandana, tie, band, RAM_ICON, heart, star5, note, puff, ember, flake, bolt, bill, ringAt, hornLayer, HORN_PATHS, SHARP_PATHS, ball, cleat, sneaker, hightop, pads, gloves, bands, wings,
+  rainbowDefs: FLEECE_PATTERNS[7][3],
+  shirtCuts: (dk, dname, rarities, d) => CUTS.forEach(([ck, cname], i) => item(`shirt_${dk}_${ck}`, `${dname.replace(/ (Tee|Jersey|Shirt)$/, "")} ${cname}`, "shirt", rarities[i], { design: d, cut: ck })) });
+
+addDivine({ item, sparkle, POSES });   // photoreal tier - see divine.js
 for (const id of Object.values(DEFAULT_LOOK)) ITEMS[id].starter = true;
 
 export const SLOTS = ["base", "pose", "bg", "aura", "fleece", "horns", "shirt", "head", "eyes", "nose", "mouth", "neck", "arms", "hand", "feet", "gear", "tattoo", "marks", "finish"];
@@ -788,6 +798,7 @@ export function renderRam(look = {}, size = 512, t = null) {
     <ellipse cx="256" cy="324" rx="60" ry="46" fill="${SNOUT[look.face] || SNOUT.tan}" ${S}/>
     <ellipse cx="238" cy="312" rx="8" ry="6" fill="${OUT}"/><ellipse cx="274" cy="312" rx="8" ry="6" fill="${OUT}"/>
     ${uncanny ? "" : `<path d="M 234 342 Q 258 358 282 336" fill="none" stroke="${OUT}" stroke-width="7" stroke-linecap="round"/>`}
+    ${I("finish")?.face || ""}
     ${marks?.face ? marks.fn(body) : ""}
     ${I("mouth")?.svg || ""}${I("nose")?.svg || ""}${I("eyes")?.svg || ""}
     ${hornLayer(I("horns") || ITEMS.horns_curl)}
@@ -848,6 +859,9 @@ export function renderRam(look = {}, size = 512, t = null) {
       body2 += `<g mask="url(#hm)"><rect width="512" height="512" fill="url(#rb)" opacity=".38"/><rect width="512" height="512" fill="url(#sheen)" transform="rotate(-25 256 256)"/></g>`;
     }
   }
+  const fin = I("finish");
+  if (fin?.ink) body2 = body2.replace(new RegExp(`stroke="${OUT}"`, "g"), `stroke="${fin.ink}"`);
+  if (fin?.fx) { filters += fin.fx; body2 = `<g filter="url(#${fin.fxId})">${body2}</g>`; }
   if (uncanny) {
     filters += `<filter id="fur" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9 .25" numOctaves="3" seed="7"/>
       <feColorMatrix values="0 0 0 0 .35  0 0 0 0 .27  0 0 0 0 .18  0 0 0 .45 0"/><feComposite in2="SourceGraphic" operator="in"/><feBlend in="SourceGraphic" mode="multiply"/></filter>`;
