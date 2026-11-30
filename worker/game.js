@@ -14,7 +14,7 @@ import { DurableObject } from "cloudflare:workers";
 import { ITEMS, RARITY, FIRST_CRATE, SLOTS, SLOT_NAMES, BODY_TYPES } from "./ram.js";
 import { lockerUser } from "./auth.js";
 import { COMMON, propSquares, hitsFor, playerHits, bingos, explain } from "./bingo.js";
-import { BRACKET_COST, MAX_BRACKETS, seasonOf, fetchField, fetchSeason, fieldFor, cleanGames, cleanPicks, awards, sumAwards, actualPicks, DIVS, computeSeeds, bracketSVG } from "./bracket.js";
+import { BRACKET_COST, MAX_BRACKETS, seasonOf, fetchField, fetchSeason, fieldFor, cleanGames, cleanPicks, awards, sumAwards, actualPicks, DIVS, computeSeeds, bracketSVG, cleanScores, teamRates } from "./bracket.js";
 export const CONFIRM_MS = 5 * 60_000;   // a mark counts toward bingos once it has held up for 5 minutes
 export const BINGO_CRATES = 5, BLACKOUT_CRATES = 10;   // a blackout (every square) is 10 crates total, not 10 on top
 
@@ -112,7 +112,8 @@ export class Game extends DurableObject {
     this.sql.exec("CREATE TABLE IF NOT EXISTS brackets (season INTEGER, user_id TEXT, n INTEGER, picks TEXT, tiebreak INTEGER, updated INTEGER, PRIMARY KEY (season, user_id, n))");
     try { this.sql.exec("ALTER TABLE users ADD COLUMN tiers TEXT DEFAULT '{}'"); } catch {}
     try { this.sql.exec("ALTER TABLE brackets ADD COLUMN games TEXT"); } catch {}   // predictor: {gameId: winner} for the regular season
-    try { this.sql.exec("ALTER TABLE brackets ADD COLUMN pred TEXT"); } catch {}    // the seeds those picks produce   // crates that roll a set rarity or better: {"rare":2}
+    try { this.sql.exec("ALTER TABLE brackets ADD COLUMN pred TEXT"); } catch {}
+    try { this.sql.exec("ALTER TABLE brackets ADD COLUMN scores TEXT"); } catch {}  // predicted scores {"w:LAR": 27}    // the seeds those picks produce   // crates that roll a set rarity or better: {"rare":2}
     this.sql.exec("CREATE TABLE IF NOT EXISTS bingo (user_id TEXT, event_id TEXT, name TEXT, card TEXT, rerolls INTEGER DEFAULT 0, created INTEGER, PRIMARY KEY (user_id, event_id))");   // who posted each bet (older bets: null)
   }
 
@@ -945,7 +946,8 @@ export class Game extends DurableObject {
   /** A stored bracket on the field it plays on: { field, picks, games, pred }. */
   seat(f, r) {
     const pred = r.pred ? JSON.parse(r.pred) : null, field = fieldFor(f, pred);
-    return { field, pred, games: r.games ? JSON.parse(r.games) : {}, picks: cleanPicks(field, JSON.parse(r.picks || "{}")) };
+    const picks = cleanPicks(field, JSON.parse(r.picks || "{}"));
+    return { field, pred, picks, games: r.games ? JSON.parse(r.games) : {}, scores: cleanScores(field, picks, r.scores ? JSON.parse(r.scores) : {}) };
   }
   async bracketView(uid) {
     const f = await this.bracketField(), season = f.season, locked = !!f.lock && Date.now() >= f.lock;
@@ -953,10 +955,11 @@ export class Game extends DurableObject {
     const scored = rows.map((r) => { const b = this.seat(f, r); return { ...r, ...b, earned: sumAwards(awards(f, b.picks, r.tiebreak, b.pred)) }; });
     const board = locked ? scored.map((r) => ({ name: shown(r.name), n: r.n, ruts: r.earned.ruts })).sort((a, b) => b.ruts - a.ruts).slice(0, 15) : [];
     const mine = scored.filter((r) => r.user_id === uid).sort((a, b) => a.n - b.n)
-      .map((r) => ({ n: r.n, picks: r.picks, games: r.games, tiebreak: r.tiebreak, earned: locked ? r.earned : null }));
+      .map((r) => ({ n: r.n, picks: r.picks, games: r.games, scores: r.scores, tiebreak: r.tiebreak, earned: locked ? r.earned : null }));
     const u = uid && this.one("SELECT points FROM users WHERE id=?", uid);
-    const predictor = f.final ? null : { divs: DIVS, games: await this.bracketSeason(season) };
-    return { field: f, predictor, locked, me: uid, brackets: mine, board, points: u?.points ?? null, cost: BRACKET_COST, max: MAX_BRACKETS };
+    const sched = await this.bracketSeason(season);
+    const predictor = f.final ? null : { divs: DIVS, games: sched };
+    return { field: f, predictor, rates: teamRates(sched), locked, me: uid, brackets: mine, board, points: u?.points ?? null, cost: BRACKET_COST, max: MAX_BRACKETS };
   }
   /** Everyone's brackets for the site, picks and all. RUTS earned count once the playoffs start. */
   async bracketsPublic() {
@@ -975,18 +978,19 @@ export class Game extends DurableObject {
     const r = this.one("SELECT b.*, u.name FROM brackets b LEFT JOIN users u ON u.id = b.user_id WHERE b.season=? AND b.user_id=? AND b.n=?", f.season, uid, Number(n));
     if (!r) return null;
     const b = this.seat(f, r), e = sumAwards(awards(f, b.picks, r.tiebreak, b.pred));
-    return { f: b.field, picks: b.picks, tiebreak: r.tiebreak, title: "Road to SoFi", sub: `${shown(r.name) || "Ram"}'s bracket #${r.n}${e.ruts ? ` - ${e.ruts} RUTS earned` : ""}` };
+    return { f: b.field, picks: b.picks, scores: b.scores, tiebreak: r.tiebreak, title: "Road to SoFi", sub: `${shown(r.name) || "Ram"}'s bracket #${r.n}${e.ruts ? ` - ${e.ruts} RUTS earned` : ""}` };
   }
   /** The share card for picks that aren't saved yet (See bracket). */
-  async bracketPreview(uid, n, picks, tiebreak, games) {
+  async bracketPreview(uid, n, picks, tiebreak, games, scores) {
     const f = await this.bracketField();
     let field = f;
     if (!f.final) { const sched = await this.bracketSeason(f.season); field = fieldFor(f, computeSeeds(DIVS, sched, cleanGames(sched, games || {})).seeds); }
     const name = shown(this.one("SELECT name FROM users WHERE id=?", uid)?.name) || "Your";
-    return { svg: bracketSVG(field, cleanPicks(field, picks || {}), { sub: `${name}'s bracket #${Math.floor(Number(n)) || 1}`, tiebreak: tiebreak ?? null }) };
+    const P = cleanPicks(field, picks || {});
+    return { svg: bracketSVG(field, P, { sub: `${name}'s bracket #${Math.floor(Number(n)) || 1}`, tiebreak: tiebreak ?? null, scores: cleanScores(field, P, scores || {}) }) };
   }
   /** Save bracket n. Bracket 1 is free; starting each one after it costs BRACKET_COST RUTS. */
-  async saveBracket(uid, name, n, picks, tiebreak, games) {
+  async saveBracket(uid, name, n, picks, tiebreak, games, scores) {
     const f = await this.bracketField(), season = f.season;
     if (!f.ready) return { error: "Brackets aren't open yet." };
     if (f.lock && Date.now() >= f.lock) return { error: "Brackets are locked. The playoffs have started." };
@@ -1011,9 +1015,10 @@ export class Game extends DurableObject {
     }
     const tb = tiebreak == null || tiebreak === "" ? null : Math.max(0, Math.min(200, Math.floor(Number(tiebreak)) || 0));
     const keep = this.one("SELECT games, pred FROM brackets WHERE season=? AND user_id=? AND n=?", season, uid, n);   // after the real field is set, the prediction stays as it was
-    this.sql.exec("INSERT INTO brackets (season,user_id,n,picks,tiebreak,updated,games,pred) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(season,user_id,n) DO UPDATE SET picks=excluded.picks, tiebreak=excluded.tiebreak, updated=excluded.updated, games=excluded.games, pred=excluded.pred",
-      season, uid, n, JSON.stringify(cleanPicks(field, picks || {})), tb, Date.now(),
-      gp ? JSON.stringify(gp) : keep?.games ?? null, pred ? JSON.stringify(pred) : keep?.pred ?? null);
+    const P = cleanPicks(field, picks || {});
+    this.sql.exec("INSERT INTO brackets (season,user_id,n,picks,tiebreak,updated,games,pred,scores) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(season,user_id,n) DO UPDATE SET picks=excluded.picks, tiebreak=excluded.tiebreak, updated=excluded.updated, games=excluded.games, pred=excluded.pred, scores=excluded.scores",
+      season, uid, n, JSON.stringify(P), tb, Date.now(),
+      gp ? JSON.stringify(gp) : keep?.games ?? null, pred ? JSON.stringify(pred) : keep?.pred ?? null, JSON.stringify(cleanScores(field, P, scores || {})));
     return this.bracketView(uid);
   }
   /** Pay every award once: when the real field is set (seed calls), then each time a playoff game goes final. */

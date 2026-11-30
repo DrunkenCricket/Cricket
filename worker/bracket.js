@@ -61,6 +61,16 @@ export async function fetchSeason(season) {
     return { id: ev.id, wk: i + 1, kick: Date.parse(ev.date), home: h?.team?.abbreviation, away: a?.team?.abbreviation, hs: Number(h?.score) || 0, as: Number(a?.score) || 0, state: co?.status?.type?.state || "pre" };
   })).filter((g) => g.home && g.away);
 }
+/** Points scored and allowed per game this season, for score estimates: {team: [for, against]}. */
+export function teamRates(season) {
+  const t = {};
+  for (const g of season) {
+    if (g.state !== "post") continue;
+    for (const [me, pf, pa] of [[g.home, g.hs, g.as], [g.away, g.as, g.hs]]) { const r = (t[me] ||= [0, 0, 0]); r[0] += pf; r[1] += pa; r[2]++; }
+  }
+  return Object.fromEntries(Object.entries(t).map(([k, [pf, pa, n]]) => [k, [Math.round(pf / n * 10) / 10, Math.round(pa / n * 10) / 10]]));
+}
+
 /** The real field once it's set; before that, the field this bracket predicted. */
 export function withSeeds(f, seeds) {
   const conf = {};
@@ -112,6 +122,18 @@ export function cleanPicks(f, raw = {}) {
   return P;
 }
 
+/** Predicted scores, keyed "round:team" (w, d, c, s) so they follow a team when seeds shift.
+ *  Keeps only whole numbers 0-99 for teams in this bracket's matchups. */
+export function cleanScores(f, P, raw = {}) {
+  const out = {}, M = matchups(f, P);
+  for (const [k, pair] of Object.entries(M)) {
+    if (!pair[0] || !pair[1]) continue;
+    const rk = k === "sb" ? "s" : k[1];
+    for (const t of pair) { const v = Number(raw[rk + ":" + t]); if (raw[rk + ":" + t] !== "" && raw[rk + ":" + t] != null && Number.isInteger(v) && v >= 0 && v <= 99) out[rk + ":" + t] = v; }
+  }
+  return out;
+}
+
 /** Everything a bracket has earned so far: [{k, ruts, crates, item, why}], one entry per award key. */
 export function awards(f, P = {}, tiebreak = null, pred = null) {
   const seedHits = [];
@@ -158,9 +180,10 @@ header{border-bottom:1px solid var(--line)}header .w{display:flex;flex-wrap:wrap
 .confs{display:flex;flex-wrap:wrap;gap:24px}.conf{flex:1 1 420px;min-width:0;display:flex;flex-direction:column;gap:14px}.conf h2{margin:0;font:700 22px 'Barlow Condensed',sans-serif;color:var(--dim)}
 .when{font-size:13px;color:var(--dim)}.m{border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .t{display:flex;align-items:center;gap:12px;width:100%;height:60px;padding:0 16px;border:none;background:var(--card);color:var(--ink);font:700 26px 'Barlow Condensed',sans-serif;text-align:left}
-.t+.t{border-top:1px solid var(--line)}.t .s{font:500 13px Barlow,sans-serif;color:var(--dim);width:18px}.t .n{flex:1}.t .sc{font-size:24px}.t .tag{font:600 14px Barlow,sans-serif}
+.tr{display:flex}.tr .t{flex:1;min-width:0}.tr+.tr{border-top:1px solid var(--line)}.t+.t{border-top:1px solid var(--line)}.t .s{font:500 13px Barlow,sans-serif;color:var(--dim);width:18px}.t .n{flex:1}.t .sc{font-size:24px}.t .tag{font:600 14px Barlow,sans-serif}
 .t.pk{background:var(--blue);color:var(--gold)}.t.ok{background:#0f3b2b;color:var(--ink)}.t.ok .tag{color:var(--good)}.t.no{color:var(--bad)}.t.no .n{text-decoration:line-through}.t.tbd{background:#121a36;color:#4b5683;cursor:default}
-.sbw{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:14px}.sbw .m{border:2px solid var(--gold)}.sbw .t{height:72px;font-size:32px}
+.ps{width:64px;flex:none;border:none;border-left:1px solid var(--line);background:#0f1733;color:var(--gold);text-align:center;font:700 22px 'Barlow Condensed',sans-serif;padding:0}.ps::placeholder{color:#6f7ba3;font-weight:600}.ps:disabled{color:#3a4677}
+.rs{font:500 13px Barlow,sans-serif;color:var(--dim)}.sbw{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:14px}.sbw .m{border:2px solid var(--gold)}.sbw .t{height:72px;font-size:32px}
 .tb{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--dim)}.tb input{width:96px;height:48px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-align:center;font:700 24px 'Barlow Condensed',sans-serif}
 .note{margin:0;font-size:14px;color:var(--dim)}main{flex:1}
 .earn{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0}.earn span{padding:8px 12px;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:14px}
@@ -186,11 +209,11 @@ const computeSeeds=${computeSeeds.toString()};
 let T=new URLSearchParams(location.hash.slice(1)).get("t")||"";
 try{if(T)localStorage.setItem("lr_t",T);else T=localStorage.getItem("lr_t")||"";}catch{}
 const R=["Wild Card","Divisional","Conference","Super Bowl"],PTS=["1 crate","2 Rare crates","2 Epic + 2 Legendary","Mythic + Crown"],PER=[6,4,2,1];
-let D=null,cur=1,round=0,P={},TB="",dirty=false,busy=false,msg="",GP={},SV=false,WK=0,FC=null,FK="";
+let D=null,cur=1,round=0,P={},TB="",dirty=false,busy=false,msg="",SC={},GP={},SV=false,WK=0,FC=null,FK="";
 const $=(i)=>document.getElementById(i),h=(s)=>String(s??"").replace(/[&<>"]/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
 const nm=(t)=>t?(D.field.names[t]||t):"TBD";
 async function api(body){const r=await fetch("/api/bracket",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({t:T,...body})});return r.json();}
-async function load(op){D=await api(op||{});if(!D.field){$("app").innerHTML='<p class="msg err">'+h(D.error||"Could not load the bracket.")+"</p>";return;}const b=D.brackets.find((x)=>x.n===cur)||D.brackets[0];if(b){cur=b.n;P={...b.picks};TB=b.tiebreak??"";GP={...(b.games||{})};}else{P={};TB="";GP={};}FC=null;if(!op)SV=!!D.predictor&&!D.locked;dirty=false;draw();}
+async function load(op){D=await api(op||{});if(!D.field){$("app").innerHTML='<p class="msg err">'+h(D.error||"Could not load the bracket.")+"</p>";return;}const b=D.brackets.find((x)=>x.n===cur)||D.brackets[0];if(b){cur=b.n;P={...b.picks};TB=b.tiebreak??"";GP={...(b.games||{})};SC={...(b.scores||{})};}else{P={};TB="";GP={};SC={};}FC=null;if(!op)SV=!!D.predictor&&!D.locked;dirty=false;draw();}
 function F(){if(!D.predictor)return D.field;const k=JSON.stringify(GP);if(FC&&k===FK)return FC;const r=computeSeeds(D.predictor.divs,D.predictor.games,GP),conf={};["A","N"].forEach((c)=>Object.values(r.seeds[c]).forEach((t)=>conf[t]=c));FC={...D.field,seeds:r.seeds,conf,rec:r.rec};FK=k;return FC;}
 function reseat(){const raw=P;P={};for(const r of["w","d","c"])for(const c of["A","N"]){const want=Object.keys(raw).filter((k)=>k[0]===c&&k[1]===r).map((k)=>raw[k]);for(let i=0;i<3;i++){const k=c+r+i,m=M()[k];if(!m||!m[0]||!m[1])continue;const hit=m.filter((t)=>want.includes(t));if(hit.length===1)P[k]=hit[0];}}const m=M().sb;if(raw.sb&&m.includes(raw.sb))P.sb=raw.sb;}
 function seedOf(t){const f=F(),s=f.seeds[f.conf[t]]||{};return Number(Object.keys(s).find((k)=>s[k]===t)||99);}
@@ -203,7 +226,12 @@ function wonRound(r,t){return D.field.games.some((g)=>g.r===r&&g.state==="post"&
 function lostRound(r,t){return D.field.games.some((g)=>g.r<=r&&g.state==="post"&&g.teams.some((x)=>x.t===t&&!x.win));}
 function row(k,r,t,seed){const tbd=!t,p=P[k]===t&&!tbd,g=live(r,t),sc=g?g.teams.find((x)=>x.t===t)?.score:null;
 let cls="t",tag="";if(tbd)cls+=" tbd";else if(p&&wonRound(r,t)){cls+=" ok";tag="Hit";}else if(p&&lostRound(r,t)){cls+=" no";tag="Busted";}else if(p){cls+=" pk";tag=k==="sb"?"Champion":"Your pick";}
-return '<button class="'+cls+'" data-k="'+k+'" data-t="'+(t||"")+'"'+(tbd||D.locked?' aria-disabled="true"':"")+'><span class="s">'+h(seed)+'</span><span class="n">'+h(nm(t))+'</span>'+(sc!=null&&g.state!=="pre"?'<span class="sc">'+sc+'</span>':"")+'<span class="tag">'+tag+'</span></button>';}
+const key="wdcs"[r]+":"+t,mine=t&&SC[key]!=null?SC[key]:"",real=sc!=null&&g.state!=="pre",ph=est(k,r,t);
+return '<div class="tr"><button class="'+cls+'" data-k="'+k+'" data-t="'+(t||"")+'"'+(tbd||D.locked?' aria-disabled="true"':"")+'><span class="s">'+h(seed)+'</span><span class="n">'+h(nm(t))+'</span>'+(real?'<span class="sc">'+sc+'</span>':"")+'<span class="tag">'+tag+'</span></button>'
++'<input class="ps" inputmode="numeric" maxlength="2" placeholder="'+ph+'" title="'+(ph!=="-"?"Estimate from this season: "+ph:"")+'" aria-label="Your score for '+h(nm(t))+(ph!=="-"?", estimate "+ph:"")+'" data-sc="'+key+'" data-k="'+k+'" data-t="'+(t||"")+'" value="'+h(mine)+'"'+(tbd||D.locked?" disabled":"")+"></div>";}
+// Gray suggestion: average of this team's points per game and the opponent's points allowed, +1.5 at home (the higher seed; the Super Bowl is neutral).
+function est(k,r,t){const m=M()[k],o=m&&(m[0]===t?m[1]:m[0]),a=D.rates&&D.rates[t],b=D.rates&&D.rates[o];if(!t||!o||!a||!b)return"-";
+const home=r<3?(seedOf(t)<seedOf(o)?1.5:-1.5):0;return String(Math.max(0,Math.round((a[0]+b[1])/2+home)));}
 function game(k,r){const m=M()[k],g=m[0]&&m[1]&&(live(r,m[0])||live(r,m[1]));const when=g?(g.state==="pre"?new Date(g.kick).toLocaleString([], {weekday:"short",hour:"numeric",minute:"2-digit"}):g.detail):(m[0]&&m[1]?"":"Waiting on your earlier picks");
 return '<div><div class="when">'+h(when)+'</div><div class="m">'+row(k,r,m[0],r<3?seedOf(m[0])%99||"":"AFC")+row(k,r,m[1],r<3?seedOf(m[1])%99||"":"NFC")+"</div></div>";}
 function seasonHTML(){const G=D.predictor.games,open=G.filter((g)=>g.state!=="post"),weeks=[...new Set(open.map((g)=>g.wk))];
@@ -225,7 +253,7 @@ const done=[P.Aw0,P.Aw1,P.Aw2,P.Nw0,P.Nw1,P.Nw2].filter(Boolean).length,dd=[P.Ad
 const openN=D.predictor?D.predictor.games.filter((g)=>g.state!=="post").length:0,gpN=Object.keys(GP).length;
 let x='<div class="rounds"'+(D.predictor?' style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"':"")+">"+(D.predictor?'<button class="rd'+(SV?" on":"")+'" data-r="s"><b>Season</b><span>Set the standings</span><span>'+gpN+" of "+openN+" picked</span></button>":"")+R.map((l,i)=>'<button class="rd'+(i===round&&!SV?" on":"")+'" data-r="'+i+'"><b>'+l+"</b><span>"+PTS[i]+" + 40 RUTS</span><span>"+ds[i]+" of "+PER[i]+" picked</span></button>").join("")+"</div>";
 if(SV)x+=seasonHTML();else if(round<3)x+='<div class="confs">'+[["A","AFC"],["N","NFC"]].map(([c,n])=>'<div class="conf"><h2>'+n+"</h2>"+[0,1,2].slice(0,[3,2,1][round]).map((i)=>game(c+"wdc"[round]+i,round)).join("")
-+'<p class="note">'+(round===0?"The "+h(nm(f.seeds[c][1]))+" have the 1 seed and a bye. They host the lowest seed you send through.":round===1?"Calling both teams in a game pays 40 RUTS more.":"Your conference champ is your Super Bowl team.")+"</p></div>").join("")+"</div>";
++'<p class="note">'+(round===0?"The "+h(nm(f.seeds[c][1]))+" have the 1 seed and a bye. They host the lowest seed you send through.":round===1?"Calling both teams in a game pays 40 RUTS more.":"Your conference champ is your Super Bowl team.")+" Gray numbers are score estimates from this season. Type your own, and the higher score becomes your pick."+"</p></div>").join("")+"</div>";
 else x+='<div class="sbw"><div class="note">Super Bowl LXI at SoFi Stadium. Calling each team pays 2 Legendary crates, the champion pays a Mythic crate and the 2026 Crown.</div>'+game("sb",3)
 +'<label class="tb">Tiebreak: total points scored (exact = 100 RUTS)<input id="tb" inputmode="numeric" maxlength="3" value="'+h(TB)+'"'+(D.locked?" disabled":"")+"></label></div>";
 const b=D.brackets.find((y)=>y.n===cur);
@@ -236,11 +264,11 @@ $("app").innerHTML=x;$("foot").hidden=false;
 $("count").textContent=(SV?gpN+" of "+openN+" games picked":(done+dd+dc+(P.sb?1:0))+" of 13 picked")+(dirty?" - not saved":"");
 $("sub").textContent=D.locked?"Locked. Payouts land as each game goes final.":"Edits are free until the first Wild Card kickoff"+(f.lock?", "+new Date(f.lock).toLocaleString([], {weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):" in January");
 $("back").disabled=SV||(round===0&&!D.predictor);const sh=$("share"),sv=D.brackets.find((y)=>y.n===cur);sh.style.display=!sv||!D.me?"none":"inline-flex";if(sv&&D.me)sh.href="/bracket/card/"+D.me+"/"+cur;$("next").textContent=SV?"Next: Wild Card":round<3?"Next round":D.locked?"Done":"Submit bracket";$("submit").style.display=D.locked||(round===3&&!SV)?"none":"";$("ovsubmit").style.display=D.locked?"none":"";}
-async function submit(){if(D.locked||busy)return;busy=true;const r=await api({op:"save",n:cur,picks:P,games:GP,tiebreak:TB===""?null:Number(TB)});busy=false;
+async function submit(){if(D.locked||busy)return;busy=true;const r=await api({op:"save",n:cur,picks:P,games:GP,scores:SC,tiebreak:TB===""?null:Number(TB)});busy=false;
 if(r.error){msg=r.error;$("ovmsg").textContent=r.error;draw();return false;}D=r;dirty=false;const left=13-Object.keys(P).length;msg="Submitted."+(left>0?" "+left+" pick"+(left===1?"":"s")+" still open. You can keep editing until kickoff.":"");$("ovmsg").textContent=msg;draw();return true;}
 document.addEventListener("click",async(e)=>{const t=e.target.closest("button");if(!t||busy)return;
 if(t.dataset.k){pick(t.dataset.k,t.dataset.t);return;}
-if(t.id==="see"){busy=true;t.textContent="Loading...";const r=await api({op:"preview",n:cur,picks:P,games:GP,tiebreak:TB===""?null:Number(TB)});busy=false;t.textContent="See bracket";
+if(t.id==="see"){busy=true;t.textContent="Loading...";const r=await api({op:"preview",n:cur,picks:P,games:GP,scores:SC,tiebreak:TB===""?null:Number(TB)});busy=false;t.textContent="See bracket";
 if(r.svg){$("ovsvg").innerHTML=r.svg;$("ovmsg").textContent=dirty||!D.brackets.some((y)=>y.n===cur)?"Not submitted yet.":"Submitted.";$("ov").hidden=false;}else{msg=r.error||"Couldn\\'t draw the bracket.";draw();}return;}
 if(t.id==="ovclose"){$("ov").hidden=true;return;}
 if(t.id==="submit"||t.id==="ovsubmit"){await submit();return;}
@@ -253,7 +281,13 @@ if(t.dataset.b){cur=+t.dataset.b;const b=D.brackets.find((y)=>y.n===cur);P={...(
 if(t.id==="back"){if(round===0&&D.predictor)SV=true;else round=Math.max(0,round-1);draw();return;}
 if(t.id==="buy"){if(!confirm("Start bracket "+(D.brackets.length+1)+" for "+D.cost+" RUTS?"))return;busy=true;const n=D.brackets.length+1;const r=await api({op:"save",n,picks:{}});busy=false;msg=r.error||"Bracket "+n+" started.";cur=r.error?cur:n;D=r.error?D:r;if(!r.error){P={};TB="";GP={};FC=null;SV=!!D.predictor;}draw();return;}
 if(t.id==="next"){if(SV){SV=false;round=0;draw();scrollTo(0,0);return;}if(round<3){round++;draw();return;}await submit();}});
-document.addEventListener("input",(e)=>{if(e.target.id==="tb"){TB=e.target.value.replace(/\\D/g,"");dirty=true;$("count").textContent=$("count").textContent.replace(/( - not saved)?$/," - not saved");}});
+document.addEventListener("input",(e)=>{if(e.target.dataset&&e.target.dataset.sc){const v=e.target.value.replace(/\\D/g,"");e.target.value=v;if(v==="")delete SC[e.target.dataset.sc];else SC[e.target.dataset.sc]=Number(v);dirty=true;return;}if(e.target.id==="tb"){TB=e.target.value.replace(/\\D/g,"");dirty=true;$("count").textContent=$("count").textContent.replace(/( - not saved)?$/," - not saved");}});
+// After a score box loses focus: both scores in means the higher one is your pick (and the Super Bowl pair fills the total).
+// Redraw only when something changed, after focus has moved, and put the cursor back where it went.
+document.addEventListener("change",(e)=>{const d=e.target.dataset;if(!d||!d.sc)return;setTimeout(()=>{const k=d.k,m=M()[k];if(!m[0]||!m[1])return;const rk=d.sc[0],a=SC[rk+":"+m[0]],b=SC[rk+":"+m[1]];
+if(a==null||b==null||a===b)return;const w=a>b?m[0]:m[1],tb=k==="sb"?String(a+b):TB;if(P[k]===w&&tb===TB)return;
+const back=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.sc:null;TB=tb;if(P[k]!==w)pick(k,w);else draw();
+if(back){const el=document.querySelector('[data-sc="'+back+'"]');if(el){el.focus();el.select();}}},0);});
 if(!T)$("app").innerHTML='<p class="msg">Run <b>/bracket</b> in Discord to get your link.</p>';else load().catch(()=>{$("app").innerHTML='<p class="msg err">Could not load the bracket. Try again.</p>';});
 </script></body></html>`;
 }
@@ -301,7 +335,7 @@ ${spiral(1470, 300, 9)}
 <g fill="#050918" opacity="0.55">${palm(70, 1090, 420, 1)}${palm(210, 1090, 300, 1)}${palm(1850, 1090, 440, -1)}${palm(1700, 1090, 290, -1)}</g>`;
 
 /** Shareable 1920x1080 bracket card (SVG). */
-export function bracketSVG(f, P, { title = "Road to SoFi", sub = "", tiebreak = null } = {}) {
+export function bracketSVG(f, P, { title = "Road to SoFi", sub = "", tiebreak = null, scores = {} } = {}) {
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const FONT = "'Barlow Condensed','Arial Narrow',Impact,sans-serif";
   const W = 232, BH = 44, GAP = 4, BOX = BH * 2 + GAP, M = matchups(f, P);
@@ -324,7 +358,8 @@ export function bracketSVG(f, P, { title = "Road to SoFi", sub = "", tiebreak = 
         `<polygon points="${x + 10},${by} ${x + 44},${by} ${x + 34},${by + BH} ${x},${by + BH}" fill="#0a1029"/>`,
         `<polygon points="${x + W - 36},${by} ${x + W},${by} ${x + W - 10},${by + BH} ${x + W - 46},${by + BH}" fill="${chip}"/>`,
         `<text x="${x + 22}" y="${by + 29}" text-anchor="middle" font-family="${FONT}" font-style="italic" font-weight="700" font-size="18" fill="#6f7ba3">${esc(t && slot !== "sb" ? seed(t) : slot === "sb" ? (j ? "NFC" : "AFC") : "")}</text>`,
-        (score(r, t) != null ? `<text x="${x + W - 50}" y="${by + 31}" text-anchor="end" font-family="${FONT}" font-style="italic" font-weight="800" font-size="26" fill="#ffffff">${score(r, t)}</text>` : ""),
+        (score(r, t) != null ? `<text x="${x + W - 50}" y="${by + 31}" text-anchor="end" font-family="${FONT}" font-style="italic" font-weight="800" font-size="26" fill="#ffffff">${score(r, t)}</text>`
+          : t && scores["wdcs"[r] + ":" + t] != null ? `<text x="${x + W - 50}" y="${by + 31}" text-anchor="end" font-family="${FONT}" font-style="italic" font-weight="700" font-size="24" fill="#ffc82c" fill-opacity="0.8">${scores["wdcs"[r] + ":" + t]}</text>` : ""),
         `<text x="${x + 48}" y="${by + 31}" font-family="${FONT}" font-style="italic" font-weight="800" font-size="24"${t ? ` textLength="${Math.min(W - 138, (f.names[t] || t).length * 12)}" lengthAdjust="spacingAndGlyphs"` : ""} fill="${!t ? "#3a4677" : picked ? (out(r, t) ? "#9aa6c7" : "#ffffff") : "#b8c2e0"}"${picked && out(r, t) ? ' text-decoration="line-through"' : ""}>${esc((t ? f.names[t] || t : "TBD").toUpperCase())}</text>`);
     });
   };
