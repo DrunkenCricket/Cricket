@@ -355,7 +355,8 @@ export function bracketSVG(f, P, { title = "Road to SoFi", sub = "", tiebreak = 
   const score = (r, t) => { const g = t && f.games.find((x) => x.r === r && x.state !== "pre" && x.teams.some((y) => y.t === t)); return g ? g.teams.find((y) => y.t === t).score : null; };
   const seed = (t) => { const s = f.seeds[f.conf[t]] || {}; return Object.keys(s).find((k) => s[k] === t) || ""; };
   // columns: AFC flows right, NFC flows left, both into the Super Bowl
-  const X = { Aw: 24, Ad: 286, Ac: 548, sb: 844, Nc: 1112, Nd: 1374, Nw: 1636 };
+  // Wild Card to Divisional gets the widest gap: up to three reseeded lines run through it.
+  const X = { Aw: 16, Ad: 320, Ac: 582, sb: 844, Nc: 1106, Nd: 1368, Nw: 1672 };
   const TOP = { w: [300, 520, 740], d: [410, 630], c: [520], sb: [520] };
   const bars = [], lines = [], labels = [];
   const pos = {};   // where each team sits in each slot: pos[slot][team] = {x, y}
@@ -385,12 +386,24 @@ export function bracketSVG(f, P, { title = "Road to SoFi", sub = "", tiebreak = 
   const link = (from, to, r, flip, lane = 0) => {
     const t = P[from], a = t && pos[from]?.[t], b = t && pos[to]?.[t];
     if (!a || !b) return;
-    const x1 = flip ? a.x : a.x + W - 10, x2 = flip ? b.x + W - 10 : b.x, mid = (x1 + x2) / 2 + (flip ? -1 : 1) * (lane - 1) * 10;
+    const x1 = flip ? a.x : a.x + W - 10, x2 = flip ? b.x + W - 10 : b.x, mid = (x1 + x2) / 2 + (flip ? -1 : 1) * (lane - 1) * 20;
     lines.push(`<path d="M ${x1} ${a.y} H ${mid} V ${b.y} H ${x2}" fill="none" stroke="${color(r, t)}" stroke-width="4"/>`);
   };
+  // Wild Card lines share one gap, so pick the lane order with the fewest crossings.
+  const laneOrder = (c) => {
+    const L = [];
+    [0, 1, 2].forEach((i) => [0, 1].forEach((d) => { const t = P[c + "w" + i], a = t && pos[c + "w" + i]?.[t], b = t && pos[c + "d" + d]?.[t]; if (a && b) L.push({ i, d, y1: a.y, y2: b.y }); }));
+    const perms = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+    const cost = (pm) => { let n = 0; for (const A of L) for (const B of L) { if (A === B) continue;
+      const la = pm[A.i], lb = pm[B.i], lo = Math.min(B.y1, B.y2), hi = Math.max(B.y1, B.y2);
+      if (la < lb && A.y2 > lo && A.y2 < hi) n++;   // A's last leg runs right past B's upright
+      if (la > lb && A.y1 > lo && A.y1 < hi) n++; }   // A's first leg runs past B's upright
+      return n; };
+    return perms.reduce((best, pm) => cost(pm) < cost(best) ? pm : best, perms[0]);
+  };
   for (const c of ["A", "N"]) {
-    const flip = c === "N";
-    [0, 1, 2].forEach((i) => [0, 1].forEach((d) => link(c + "w" + i, c + "d" + d, 0, flip, i)));
+    const flip = c === "N", lanes = laneOrder(c);
+    [0, 1, 2].forEach((i) => [0, 1].forEach((d) => link(c + "w" + i, c + "d" + d, 0, flip, lanes[i])));
     [0, 1].forEach((d) => link(c + "d" + d, c + "c0", 1, flip));
     link(c + "c0", "sb", 2, flip);
   }
