@@ -183,7 +183,7 @@ button,input{font:inherit}button{cursor:pointer}:focus-visible{outline:2px solid
 header{border-bottom:1px solid var(--line)}header .w{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding-top:16px;padding-bottom:16px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.chip{height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--dim);font-weight:600}
 .chip.on{background:var(--blue);border-color:var(--blue);color:var(--gold)}.chip.buy{border-color:var(--gold);color:var(--gold)}
-.rounds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:24px 0}.rd{display:flex;flex-direction:column;gap:2px;align-items:flex-start;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--dim);text-align:left}
+.rounds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:16px 0 24px}.rd{display:flex;flex-direction:column;gap:2px;align-items:flex-start;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--dim);text-align:left}
 .rd b{font:800 24px/1 'Barlow Condensed',sans-serif;color:inherit}.rd.on{border:2px solid var(--gold);background:var(--card);color:var(--ink)}
 .confs{display:flex;flex-wrap:wrap;gap:24px}.conf{flex:1 1 420px;min-width:0;display:flex;flex-direction:column;gap:14px}.conf h2{margin:0;font:700 22px 'Barlow Condensed',sans-serif;color:var(--dim)}
 .when{font-size:13px;color:var(--dim)}.m{border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -199,6 +199,7 @@ header{border-bottom:1px solid var(--line)}header .w{display:flex;flex-wrap:wrap
 footer{border-top:1px solid var(--line);background:#0d1430;position:sticky;bottom:0}footer .w{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding-top:12px;padding-bottom:12px}
 .big{font:700 22px 'Barlow Condensed',sans-serif}.btn{height:48px;padding:0 20px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--ink);font-weight:600}.btn.go{background:var(--gold);border-color:var(--gold);color:var(--bg)}
 .msg{padding:60px 0;text-align:center;color:var(--dim)}.err{color:var(--bad)}
+.nmbox{display:flex;align-items:center;gap:12px;margin:20px 0 0;color:var(--dim);font-size:14px}.nmbox input{flex:0 1 320px;min-width:0;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px;font:700 20px 'Barlow Condensed',sans-serif}
 .wks{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}.season{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
 .gms{flex:1 1 440px;min-width:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}.gms .t{height:50px;font-size:22px}.gms .t .s{width:auto;margin-left:auto}
 .pic{flex:0 1 340px;min-width:260px;display:flex;flex-direction:column;gap:18px}.pic h2{margin:0 0 4px;font:700 20px 'Barlow Condensed',sans-serif;color:var(--dim)}
@@ -217,11 +218,11 @@ const computeSeeds=${computeSeeds.toString()};
 let T=new URLSearchParams(location.hash.slice(1)).get("t")||"";
 try{if(T)localStorage.setItem("lr_t",T);else T=localStorage.getItem("lr_t")||"";}catch{}
 const R=["Wild Card","Divisional","Conference","Super Bowl"],PTS=["1 crate","2 Rare crates","2 Epic + 2 Legendary","Mythic + Crown"],PER=[6,4,2,1];
-let D=null,cur=1,round=0,P={},TB="",dirty=false,busy=false,msg="",SC={},GP={},SV=false,WK=0,FC=null,FK="";
+let D=null,cur=1,round=0,P={},TB="",NM="",dirty=false,busy=false,msg="",SC={},GP={},SV=false,WK=0,FC=null,FK="";
 const $=(i)=>document.getElementById(i),h=(s)=>String(s??"").replace(/[&<>"]/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
 const nm=(t)=>t?(D.field.names[t]||t):"TBD";
 async function api(body){const r=await fetch("/api/bracket",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({t:T,...body})});return r.json();}
-async function load(op){D=await api(op||{});if(!D.field){$("app").innerHTML='<p class="msg err">'+h(D.error||"Could not load the bracket.")+"</p>";return;}const b=D.brackets.find((x)=>x.n===cur)||D.brackets[0];if(b){cur=b.n;P={...b.picks};TB=b.tiebreak??"";GP={...(b.games||{})};SC={...(b.scores||{})};}else{P={};TB="";GP={};SC={};}FC=null;if(!op)SV=!!D.predictor&&!D.locked;dirty=false;draw();}
+async function load(op){D=await api(op||{});if(!D.field){$("app").innerHTML='<p class="msg err">'+h(D.error||"Could not load the bracket.")+"</p>";return;}const b=D.brackets.find((x)=>x.n===cur)||D.brackets[0];if(b){cur=b.n;P={...b.picks};TB=b.tiebreak??"";GP={...(b.games||{})};SC={...(b.scores||{})};NM=b.name||"";}else{P={};TB="";GP={};SC={};NM="";}FC=null;if(!op)SV=!!D.predictor&&!D.locked;dirty=false;draw();}
 function F(){if(!D.predictor)return D.field;const k=JSON.stringify(GP);if(FC&&k===FK)return FC;const r=computeSeeds(D.predictor.divs,D.predictor.games,GP),conf={};["A","N"].forEach((c)=>Object.values(r.seeds[c]).forEach((t)=>conf[t]=c));FC={...D.field,seeds:r.seeds,conf,rec:r.rec};FK=k;return FC;}
 function reseat(){const raw=P;P={};for(const r of["w","d","c"])for(const c of["A","N"]){const want=Object.keys(raw).filter((k)=>k[0]===c&&k[1]===r).map((k)=>raw[k]);for(let i=0;i<3;i++){const k=c+r+i,m=M()[k];if(!m||!m[0]||!m[1])continue;const hit=m.filter((t)=>want.includes(t));if(hit.length===1)P[k]=hit[0];}}const m=M().sb;if(raw.sb&&m.includes(raw.sb))P.sb=raw.sb;}
 function seedOf(t){const f=F(),s=f.seeds[f.conf[t]]||{};return Number(Object.keys(s).find((k)=>s[k]===t)||99);}
@@ -253,13 +254,14 @@ x+='<div class="season"><div class="gms">'+G.filter((g)=>g.wk===WK).map((g)=>'<d
 x+='<div class="pic">'+[["A","AFC"],["N","NFC"]].map(([c,n])=>"<div><h2>"+n+" playoff picture</h2>"+[1,2,3,4,5,6,7].map((s)=>'<div class="row"><span class="p">'+s+'</span><span class="nm">'+h(nm(fr.seeds[c][s]))+"</span><span>"+rec(fr.seeds[c][s])+"</span></div>").join("")+"</div>").join("")+"</div></div>";
 return x;}
 function draw(){const f=F();
-$("chips").innerHTML=(D.brackets.length?D.brackets:[{n:1}]).map((b)=>'<button class="chip'+(b.n===cur?" on":"")+'" data-b="'+b.n+'">Bracket '+b.n+(b.n===1?" - free":"")+"</button>").join("")
+$("chips").innerHTML=(D.brackets.length?D.brackets:[{n:1}]).map((b)=>'<button class="chip'+(b.n===cur?" on":"")+'" data-b="'+b.n+'">'+h(b.name||"Bracket "+b.n)+(b.n===1&&!b.name?" - free":"")+"</button>").join("")
 +(!D.locked&&D.brackets.length&&D.brackets.length<D.max?'<button class="chip buy" id="buy">New bracket, '+D.cost+" RUTS</button>":"")+'<span class="cn" style="color:var(--gold);font-weight:700;font-size:18px;padding-left:6px">'+(D.points??"")+" RUTS</span>";
 if(D.error&&!f){$("app").innerHTML='<p class="msg err">'+h(D.error)+"</p>";return;}
 if(!f.ready){$("app").innerHTML='<p class="msg">Brackets open soon. Check back in a bit.</p>';$("foot").hidden=true;return;}
 const done=[P.Aw0,P.Aw1,P.Aw2,P.Nw0,P.Nw1,P.Nw2].filter(Boolean).length,dd=[P.Ad0,P.Ad1,P.Nd0,P.Nd1].filter(Boolean).length,dc=[P.Ac0,P.Nc0].filter(Boolean).length,ds=[done,dd,dc,P.sb?1:0];
 const openN=D.predictor?D.predictor.games.filter((g)=>g.state!=="post").length:0,gpN=Object.keys(GP).length;
-let x='<div class="rounds"'+(D.predictor?' style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"':"")+">"+(D.predictor?'<button class="rd'+(SV?" on":"")+'" data-r="s"><b>Season</b><span>Set the standings</span><span>'+gpN+" of "+openN+" picked</span></button>":"")+R.map((l,i)=>'<button class="rd'+(i===round&&!SV?" on":"")+'" data-r="'+i+'"><b>'+l+"</b><span>"+PTS[i]+" + 40 RUTS</span><span>"+ds[i]+" of "+PER[i]+" picked</span></button>").join("")+"</div>";
+let x='<label class="nmbox">Bracket name<input id="bname" maxlength="24" placeholder="Bracket '+cur+'" value="'+h(NM)+'"'+(D.locked?" disabled":"")+"></label>";
+x+='<div class="rounds"'+(D.predictor?' style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"':"")+">"+(D.predictor?'<button class="rd'+(SV?" on":"")+'" data-r="s"><b>Season</b><span>Set the standings</span><span>'+gpN+" of "+openN+" picked</span></button>":"")+R.map((l,i)=>'<button class="rd'+(i===round&&!SV?" on":"")+'" data-r="'+i+'"><b>'+l+"</b><span>"+PTS[i]+" + 40 RUTS</span><span>"+ds[i]+" of "+PER[i]+" picked</span></button>").join("")+"</div>";
 if(SV)x+=seasonHTML();else if(round<3)x+='<div class="confs">'+[["A","AFC"],["N","NFC"]].map(([c,n])=>'<div class="conf"><h2>'+n+"</h2>"+[0,1,2].slice(0,[3,2,1][round]).map((i)=>game(c+"wdc"[round]+i,round)).join("")
 +'<p class="note">'+(round===0?"The "+h(nm(f.seeds[c][1]))+" have the 1 seed and a bye. They host the lowest seed you send through.":round===1?"Calling both teams in a game pays 50 RUTS more.":"Your conference champ is your Super Bowl team.")+" Gray numbers are score estimates from this season. Type your own and the higher score becomes your pick. An exact score pays 50 RUTS, the right score on the wrong team 20."+"</p></div>").join("")+"</div>";
 else x+='<div class="sbw"><div class="note">Super Bowl LXI at SoFi Stadium. Calling each team pays 2 Legendary crates, the champion pays a Mythic crate and the 2026 Crown.</div>'+game("sb",3)
@@ -272,11 +274,11 @@ $("app").innerHTML=x;$("foot").hidden=false;
 $("count").textContent=(SV?gpN+" of "+openN+" games picked":(done+dd+dc+(P.sb?1:0))+" of 13 picked")+(dirty?" - not saved":"");
 $("sub").textContent=D.locked?"Locked. Payouts land as each game goes final.":"Edits are free until the first Wild Card kickoff"+(f.lock?", "+new Date(f.lock).toLocaleString([], {weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):" in January");
 $("back").disabled=SV||(round===0&&!D.predictor);const sh=$("share"),sv=D.brackets.find((y)=>y.n===cur);sh.style.display=!sv||!D.me?"none":"inline-flex";if(sv&&D.me)sh.href="/bracket/card/"+D.me+"/"+cur;$("next").textContent=SV?"Next: Wild Card":round<3?"Next round":D.locked?"Done":"Submit bracket";$("submit").style.display=D.locked||(round===3&&!SV)?"none":"";$("ovsubmit").style.display=D.locked?"none":"";}
-async function submit(){if(D.locked||busy)return;busy=true;const r=await api({op:"save",n:cur,picks:P,games:GP,scores:SC,tiebreak:TB===""?null:Number(TB)});busy=false;
+async function submit(){if(D.locked||busy)return;busy=true;const r=await api({op:"save",n:cur,picks:P,games:GP,scores:SC,name:NM,tiebreak:TB===""?null:Number(TB)});busy=false;
 if(r.error){msg=r.error;$("ovmsg").textContent=r.error;draw();return false;}D=r;dirty=false;const left=13-Object.keys(P).length;msg="Submitted."+(left>0?" "+left+" pick"+(left===1?"":"s")+" still open. You can keep editing until kickoff.":"");$("ovmsg").textContent=msg;draw();return true;}
 document.addEventListener("click",async(e)=>{const t=e.target.closest("button");if(!t||busy)return;
 if(t.dataset.k){pick(t.dataset.k,t.dataset.t);return;}
-if(t.id==="see"){busy=true;t.textContent="Loading...";const r=await api({op:"preview",n:cur,picks:P,games:GP,scores:SC,tiebreak:TB===""?null:Number(TB)});busy=false;t.textContent="See bracket";
+if(t.id==="see"){busy=true;t.textContent="Loading...";const r=await api({op:"preview",n:cur,picks:P,games:GP,scores:SC,name:NM,tiebreak:TB===""?null:Number(TB)});busy=false;t.textContent="See bracket";
 if(r.svg){$("ovsvg").innerHTML=r.svg;$("ovmsg").textContent=dirty||!D.brackets.some((y)=>y.n===cur)?"Not submitted yet.":"Submitted.";$("ov").hidden=false;}else{msg=r.error||"Couldn\\'t draw the bracket.";draw();}return;}
 if(t.id==="ovclose"){$("ov").hidden=true;return;}
 if(t.id==="submit"||t.id==="ovsubmit"){await submit();return;}
@@ -285,11 +287,11 @@ if(t.dataset.wk){WK=+t.dataset.wk;draw();return;}
 if(t.dataset.g){if(D.locked||t.getAttribute("aria-disabled"))return;GP[t.dataset.g]=t.dataset.t;FC=null;reseat();dirty=true;draw();return;}
 if(t.id==="fav"){const fr=F(),wp=(x)=>{const r=fr.rec[x]||{w:0,l:0,t:0},n=r.w+r.l+r.t;return n?(r.w+r.t/2)/n:0;};D.predictor.games.forEach((g)=>{if(g.state!=="post"&&!GP[g.id])GP[g.id]=wp(g.away)>wp(g.home)?g.away:g.home;});FC=null;reseat();dirty=true;draw();return;}
 if(t.id==="clr"){if(!confirm("Clear all your regular-season picks?"))return;GP={};FC=null;reseat();dirty=true;draw();return;}
-if(t.dataset.b){cur=+t.dataset.b;const b=D.brackets.find((y)=>y.n===cur);P={...(b?.picks||{})};TB=b?.tiebreak??"";GP={...(b?.games||{})};FC=null;dirty=false;msg="";draw();return;}
+if(t.dataset.b){cur=+t.dataset.b;const b=D.brackets.find((y)=>y.n===cur);P={...(b?.picks||{})};TB=b?.tiebreak??"";NM=b?.name||"";GP={...(b?.games||{})};SC={...(b?.scores||{})};FC=null;dirty=false;msg="";draw();return;}
 if(t.id==="back"){if(round===0&&D.predictor)SV=true;else round=Math.max(0,round-1);draw();return;}
-if(t.id==="buy"){if(!confirm("Start bracket "+(D.brackets.length+1)+" for "+D.cost+" RUTS?"))return;busy=true;const n=D.brackets.length+1;const r=await api({op:"save",n,picks:{}});busy=false;msg=r.error||"Bracket "+n+" started.";cur=r.error?cur:n;D=r.error?D:r;if(!r.error){P={};TB="";GP={};FC=null;SV=!!D.predictor;}draw();return;}
+if(t.id==="buy"){if(!confirm("Start bracket "+(D.brackets.length+1)+" for "+D.cost+" RUTS?"))return;busy=true;const n=D.brackets.length+1;const r=await api({op:"save",n,picks:{}});busy=false;msg=r.error||"Bracket "+n+" started.";cur=r.error?cur:n;D=r.error?D:r;if(!r.error){P={};TB="";NM="";GP={};SC={};FC=null;SV=!!D.predictor;}draw();return;}
 if(t.id==="next"){if(SV){SV=false;round=0;draw();scrollTo(0,0);return;}if(round<3){round++;draw();return;}await submit();}});
-document.addEventListener("input",(e)=>{if(e.target.dataset&&e.target.dataset.sc){const v=e.target.value.replace(/\\D/g,"");e.target.value=v;if(v==="")delete SC[e.target.dataset.sc];else SC[e.target.dataset.sc]=Number(v);dirty=true;return;}if(e.target.id==="tb"){TB=e.target.value.replace(/\\D/g,"");dirty=true;$("count").textContent=$("count").textContent.replace(/( - not saved)?$/," - not saved");}});
+document.addEventListener("input",(e)=>{if(e.target.id==="bname"){NM=e.target.value;dirty=true;$("count").textContent=$("count").textContent.replace(/( - not saved)?$/," - not saved");return;}if(e.target.dataset&&e.target.dataset.sc){const v=e.target.value.replace(/\\D/g,"");e.target.value=v;if(v==="")delete SC[e.target.dataset.sc];else SC[e.target.dataset.sc]=Number(v);dirty=true;return;}if(e.target.id==="tb"){TB=e.target.value.replace(/\\D/g,"");dirty=true;$("count").textContent=$("count").textContent.replace(/( - not saved)?$/," - not saved");}});
 // After a score box loses focus: both scores in means the higher one is your pick (and the Super Bowl pair fills the total).
 // Redraw only when something changed, after focus has moved, and put the cursor back where it went.
 document.addEventListener("change",(e)=>{const d=e.target.dataset;if(!d||!d.sc)return;setTimeout(()=>{const k=d.k,m=M()[k];if(!m[0]||!m[1])return;const rk=d.sc[0],a=SC[rk+":"+m[0]],b=SC[rk+":"+m[1]];

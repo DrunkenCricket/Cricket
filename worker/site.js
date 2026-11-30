@@ -350,7 +350,7 @@ export async function handleSite(request, env, ctx) {
     const uid = await lockerUser(env, body.t);
     if (!uid) return json({ error: "Your bracket link expired. Run /bracket in Discord for a new one." }, 0);
     const g = env.GAME.get(env.GAME.idFromName("main"));
-    try { return json(body.op === "save" ? await g.saveBracket(uid, null, body.n, body.picks, body.tiebreak, body.games, body.scores) : body.op === "preview" ? await g.bracketPreview(uid, body.n, body.picks, body.tiebreak, body.games, body.scores) : await g.bracketView(uid), 0); }
+    try { return json(body.op === "save" ? await g.saveBracket(uid, null, body.n, body.picks, body.tiebreak, body.games, body.scores, body.name) : body.op === "preview" ? await g.bracketPreview(uid, body.n, body.picks, body.tiebreak, body.games, body.scores, body.name) : await g.bracketView(uid), 0); }
     catch (e) { return json({ error: String(e.message || e) }, 0); }
   }
   if (pathname === "/api/brackets" && env.GAME) return json(await env.GAME.get(env.GAME.idFromName("main")).bracketsPublic(), 60);
@@ -1582,7 +1582,7 @@ function bracketsView() {
   else body = (B.locked ? "" : '<p class="note">Picks can change until the first Wild Card kickoff' + (when ? ", " + esc(when) : "") + '. Run /bracket in Discord to make yours.</p>')
     + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px">' + B.list.map((b) => '<a href="/bracket/card/' + b.uid + '/' + b.n + '" target="_blank" style="display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);color:inherit;text-decoration:none">'
       + '<img src="/bracket/card/' + b.uid + '/' + b.n + '.svg" alt="' + esc(b.name) + ' bracket" loading="lazy" style="width:100%;border-radius:8px;display:block">'
-      + '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>' + esc(b.name) + ' <span style="opacity:.6">#' + b.n + '</span></b>' + (B.locked ? '<b style="color:#ffa300">' + b.ruts + ' RUTS</b>' : '<span style="opacity:.75">' + b.picks + ' of 13 picked</span>') + '</div>'
+      + '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>' + esc(b.name) + ' <span style="opacity:.6">' + (b.bname ? esc(b.bname) : '#' + b.n) + '</span></b>' + (B.locked ? '<b style="color:#ffa300">' + b.ruts + ' RUTS</b>' : '<span style="opacity:.75">' + b.picks + ' of 13 picked</span>') + '</div>'
       + '<div style="font-size:13px;opacity:.75">Champion: ' + esc(b.champ || "not picked yet") + (b.crown ? " · won the 2026 Crown" : "") + (crates(b.crates) ? " · " + esc(crates(b.crates)) : "") + '</div></a>').join("") + '</div>';
   const build = '<div style="display:flex;justify-content:flex-end;margin:0 0 14px"><a href="/bracket" style="height:44px;display:inline-flex;align-items:center;padding:0 18px;border-radius:8px;background:#003594;color:#ffc82c;font-weight:600;text-decoration:none">Build my bracket</a></div>';
   view.innerHTML = build + real + body;
