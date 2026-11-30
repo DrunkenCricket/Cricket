@@ -2,12 +2,14 @@
 // starts the GitHub jobs at the exact minute instead. The GitHub schedules stay on as a
 // backup; the scripts skip anything already done, so a double start is harmless.
 //
-//   Monday 11:00 PM PT   pick'em: log last week's picks
+//   Monday 9:00 PM PT    pick'em: log last week's picks, then every 30 minutes until
+//                        2 AM while a started game is still unlogged (MNF running long / OT)
 //   Tuesday 6:00 AM PT   pick'em: scorecard, then the new week a minute later
 //   Kickoff - 60 min     game day lineup
 
 const REPO = "DrunkenCricket/Cricket";
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=";
+const RAW = `https://raw.githubusercontent.com/${REPO}/main`;
 
 function pacific(date) {
   const parts = Object.fromEntries(
@@ -37,6 +39,18 @@ async function dispatch(env, workflow) {
   console.log(`Started ${workflow}: ${res.status}`);
 }
 
+/** True if a game in this week's pick'em has kicked off but isn't in the picks log yet. */
+async function picksPending(now) {
+  try {
+    const st = await (await fetch(`${RAW}/state/pickem.json`, { cf: { cacheTtl: 60 } })).json();
+    const csv = await (await fetch(`${RAW}/data/picks.csv`, { cf: { cacheTtl: 60 } })).text();
+    const [head, ...rows] = csv.trim().split(/\r?\n/);
+    const col = head.split(",").indexOf("event_id");
+    const logged = new Set(rows.map((r) => r.split(",")[col]));
+    return (st.polls || []).some((p) => Date.parse(p.kick) < now.getTime() && !logged.has(String(p.event_id)));
+  } catch (e) { console.log("picksPending", e); return false; }
+}
+
 async function ramsKickoff(pt) {
   // Today's (Pacific) scoreboard, cached at the edge for 10 minutes.
   const res = await fetch(ESPN + pt.ymd, { cf: { cacheTtl: 600, cacheEverything: true } });
@@ -51,8 +65,11 @@ async function ramsKickoff(pt) {
 
 export async function runTimer(now, env) {
   const pt = pacific(now);
-  if (pt.minute === 0 && ((pt.weekday === "Mon" && pt.hour === 23) || (pt.weekday === "Tue" && pt.hour === 6))) {
+  if (pt.minute === 0 && ((pt.weekday === "Mon" && pt.hour === 21) || (pt.weekday === "Tue" && pt.hour === 6))) {
     await dispatch(env, "pickem.yml");
+  } else if (pt.minute % 30 === 0 && ((pt.weekday === "Mon" && pt.hour >= 21) || (pt.weekday === "Tue" && pt.hour < 2))) {
+    // a game wasn't final at the last run: check again (the script skips games already logged)
+    if (await picksPending(now)) await dispatch(env, "pickem.yml");
   }
   // Ram game: award pick points and settle prop bets (every 2 minutes).
   if (env.GAME) {   // ram game: pick points, bets, moments (every minute; the heavier bits rate-limit themselves)

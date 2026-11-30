@@ -241,13 +241,15 @@ def poll_payload(kick, away, home, now, emojis=None, wx=None):
 def main():
     now = datetime.now(nw.PT)
     week_start = nw.week_range(now)[0].isoformat()
-    # Monday 11 PM PT run (06:00/07:00 UTC Tuesday, covering PDT and PST): log last
-    # week's picks only. Tuesday 6 AM then posts the scorecard and the new week.
-    if SCHEDULED and ((now.weekday() == 0 and now.hour >= 23) or (now.weekday() == 1 and now.hour < 6)):
+    # Monday 9 PM PT run (the Cloudflare timer re-runs it every 30 minutes while a game
+    # is still unlogged, e.g. Monday Night Football in overtime): log last week's picks
+    # only. Games that aren't final are skipped and picked up by the next run.
+    # Tuesday 6 AM then posts the scorecard and the new week.
+    if SCHEDULED and ((now.weekday() == 0 and now.hour >= 21) or (now.weekday() == 1 and now.hour < 6)):
         grading.grade_week(load_state())
         return
     if SCHEDULED and now.weekday() == 0:
-        print(f"{now:%a %H:%M} PT, before 11 PM. Skipping.")
+        print(f"{now:%a %H:%M} PT, before 9 PM. Skipping.")
         return
     # Cron fires hourly 13:00-18:00 UTC on Tuesdays. The first run at or after 6 AM PT
     # posts; later runs retry only if that one failed.
