@@ -237,13 +237,21 @@ export class Game extends DurableObject {
   // ---------- helpers ----------
   one(q, ...a) { return this.sql.exec(q, ...a).toArray()[0]; }
   all(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
+  // Free tier: 100k rows written/day but 5M read. An upsert counts as a write even when nothing changes,
+  // so every setter reads first and only writes a real change.
   meta(k, v) {
     if (v === undefined) return this.one("SELECT v FROM meta WHERE k=?", k)?.v;
+    if (this.one("SELECT v FROM meta WHERE k=?", k)?.v === String(v)) return;
     this.sql.exec("INSERT INTO meta (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", k, String(v));
   }
   user(id, name) {
-    this.sql.exec("INSERT INTO users (id, name) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET name=COALESCE(excluded.name, users.name)", id, name || null);
-    return this.one("SELECT * FROM users WHERE id=?", id);
+    const u = this.one("SELECT * FROM users WHERE id=?", id);
+    if (!u) {
+      this.sql.exec("INSERT INTO users (id, name) VALUES (?, ?)", id, name || null);
+      return this.one("SELECT * FROM users WHERE id=?", id);
+    }
+    if (name && u.name !== name) { this.sql.exec("UPDATE users SET name=? WHERE id=?", name, id); u.name = name; }
+    return u;
   }
   /** Add points once per key. Returns false if this key was already paid. */
   pay(key, uid, delta, reason) {
@@ -857,7 +865,8 @@ export class Game extends DurableObject {
     const removed = [];
     for (const id of Object.keys(old)) if ((!scope || scope.has(id)) && !on.has(id) && !this.meta("bingoLocked:" + key + ":" + id)) { delete old[id]; removed.push(id); }
     for (const id of ids) old[id] ??= now;
-    for (const [id, ts] of Object.entries(old)) if (now - ts >= CONFIRM_MS) this.meta("bingoLocked:" + key + ":" + id, ts);   // confirmed: stays marked
+    for (const [id, ts] of Object.entries(old))   // confirmed: stays marked. Written once, not every tick.
+      if (now - ts >= CONFIRM_MS && !this.meta("bingoLocked:" + key + ":" + id)) this.meta("bingoLocked:" + key + ":" + id, ts);
     if (removed.length) console.log("bingo unmarked", key, removed.join(","));
     this.meta("bingoHits:" + key, JSON.stringify(old));
   }
