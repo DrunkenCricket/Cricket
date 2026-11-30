@@ -58,6 +58,20 @@ def _role(guild, key, existing, saved_id):
     raise pickem.BotError(400, f"could not create {spec['name']}")
 
 
+def lift(guild, ids):
+    """Put the champ roles right under the bot's top role. Discord shows the icon and color of a
+    member's highest role that has one, so roles at the bottom of the list never show."""
+    try:
+        me = pickem.bot_call("GET", f"/guilds/{guild}/members/{pickem.APP_ID}")
+        roles = {r["id"]: r for r in pickem.bot_call("GET", f"/guilds/{guild}/roles")}
+        top = max(roles[r]["position"] for r in me["roles"] if r in roles)
+        want = [{"id": ids["streak"], "position": top - 1}, {"id": ids["winner"], "position": top - 1}]
+        if any(roles[w["id"]]["position"] < top - 2 for w in want):
+            pickem.bot_call("PATCH", f"/guilds/{guild}/roles", want)
+    except (pickem.BotError, ValueError, KeyError) as e:
+        print(f"Couldn't move the champ roles up: {e}")
+
+
 def _move(guild, role, before, after):
     for uid in before:
         if uid not in after:
@@ -89,6 +103,7 @@ def crown(state, rows):
         guild = pickem.bot_call("GET", f"/channels/{channel}")["guild_id"]
         existing = pickem.bot_call("GET", f"/guilds/{guild}/roles")
         ids = {k: _role(guild, k, existing, saved.get("role_ids", {}).get(k)) for k in ROLES}
+        lift(guild, ids)
         _move(guild, ids["winner"], saved.get("winners", []), champs)
         _move(guild, ids["streak"], saved.get("streakers", []), streakers)
     except pickem.BotError as e:
