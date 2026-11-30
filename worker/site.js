@@ -1584,7 +1584,8 @@ function bracketsView() {
       + '<img src="/bracket/card/' + b.uid + '/' + b.n + '.svg" alt="' + esc(b.name) + ' bracket" loading="lazy" style="width:100%;border-radius:8px;display:block">'
       + '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>' + esc(b.name) + ' <span style="opacity:.6">#' + b.n + '</span></b>' + (B.locked ? '<b style="color:#ffa300">' + b.ruts + ' RUTS</b>' : '<span style="opacity:.75">' + b.picks + ' of 13 picked</span>') + '</div>'
       + '<div style="font-size:13px;opacity:.75">Champion: ' + esc(b.champ || "not picked yet") + (b.crown ? " · won the 2026 Crown" : "") + (crates(b.crates) ? " · " + esc(crates(b.crates)) : "") + '</div></a>').join("") + '</div>';
-  view.innerHTML = real + body;
+  const build = '<div style="display:flex;justify-content:flex-end;margin:0 0 14px"><a href="/bracket" style="height:44px;display:inline-flex;align-items:center;padding:0 18px;border-radius:8px;background:#003594;color:#ffc82c;font-weight:600;text-decoration:none">Build my bracket</a></div>';
+  view.innerHTML = build + real + body;
 }
 
 function render() {

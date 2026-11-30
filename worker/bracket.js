@@ -173,13 +173,15 @@ footer{border-top:1px solid var(--line);background:#0d1430;position:sticky;botto
 .pic{flex:0 1 340px;min-width:260px;display:flex;flex-direction:column;gap:18px}.pic h2{margin:0 0 4px;font:700 20px 'Barlow Condensed',sans-serif;color:var(--dim)}
 @media(max-width:640px){footer .note{display:none}footer .btn{flex:1}.rounds{grid-template-columns:repeat(2,minmax(0,1fr))}.t{font-size:22px;height:56px}}
 </style></head><body>
-<header><div class="w"><div class="cn" style="font-weight:800;font-size:28px">Road to SoFi</div><div class="chips" id="chips"></div></div></header>
+<header><div class="w"><div style="display:flex;flex-direction:column;gap:2px"><a href="/#brackets" style="color:var(--dim);text-decoration:none;font-size:14px;font-weight:600">&larr; Rams Herd</a><div class="cn" style="font-weight:800;font-size:28px">Road to SoFi</div></div><div class="chips" id="chips"></div></div></header>
 <main><div class="w" id="app"><p class="msg">Loading the bracket...</p></div></main>
 <footer id="foot" hidden><div class="w"><div style="flex:1 1 260px"><div class="big" id="count"></div><div class="note" id="sub"></div></div>
 <a class="btn" id="share" target="_blank" style="display:inline-flex;align-items:center;text-decoration:none" hidden>Share card</a><button class="btn" id="back">Back</button><button class="btn go" id="next">Next round</button></div></footer>
 <script>
+var __name=function(f){return f;};
 const computeSeeds=${computeSeeds.toString()};
-const T=new URLSearchParams(location.hash.slice(1)).get("t")||"";
+let T=new URLSearchParams(location.hash.slice(1)).get("t")||"";
+try{if(T)localStorage.setItem("lr_t",T);else T=localStorage.getItem("lr_t")||"";}catch{}
 const R=["Wild Card","Divisional","Conference","Super Bowl"],PTS=["1 crate","2 Rare crates","2 Epic + 2 Legendary","Mythic + Crown"],PER=[6,4,2,1];
 let D=null,cur=1,round=0,P={},TB="",dirty=false,busy=false,msg="",GP={},SV=false,WK=0,FC=null,FK="";
 const $=(i)=>document.getElementById(i),h=(s)=>String(s??"").replace(/[&<>"]/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
@@ -370,7 +372,10 @@ export function cardPage(svgUrl, title) {
 <style>body{margin:0;background:#0b1024;color:#eef2ff;font:15px Barlow,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:16px;padding:16px}
 #c{width:100%;max-width:1600px}#c svg{width:100%;height:auto;display:block;border-radius:10px}
 button{height:48px;padding:0 22px;border:none;border-radius:8px;background:#ffc82c;color:#0b1024;font:600 15px system-ui,sans-serif;cursor:pointer}</style></head>
-<body><div id="c">Loading...</div><button id="dl">Download image</button>
+<body><div style="width:100%;max-width:1600px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
+<a href="/#brackets" style="color:#9aa6c7;text-decoration:none;font-weight:600">&larr; Rams Herd</a>
+<a href="/bracket" style="height:44px;display:inline-flex;align-items:center;padding:0 18px;border-radius:8px;background:#003594;color:#ffc82c;font:600 15px system-ui,sans-serif;text-decoration:none">Build my bracket</a></div>
+<div id="c">Loading...</div><button id="dl">Download image</button>
 <script>
 const url=${JSON.stringify(svgUrl)};let svg="";
 fetch(url).then((r)=>r.text()).then((t)=>{svg=t;document.getElementById("c").innerHTML=t;});
