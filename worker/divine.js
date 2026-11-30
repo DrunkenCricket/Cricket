@@ -10,12 +10,12 @@ export function addDivine({ item, sparkle, POSES, shirtCuts }) {
   item("eyes_divine", "Gold Aviators", "eyes", D, { svg: img("eyes", 164, 216, 184) });
   item("nose_divine", "Diamond Septum", "nose", D, { svg: img("nose", 228, 304, 56) });
   item("mouth_divine", "Gold Fang Smile", "mouth", D, { svg: img("mouth", 208, 320, 96) });
-  item("mouth_cigar_divine", "Herd Reserve Cigar", "mouth", D, { svg: img("cigar", 254, 288, 150) });
+  item("mouth_cigar_divine", "Herd Reserve Cigar", "mouth", D, { svg: img("cigar", 252, 270, 150) });
   item("neck_divine", "Iced Out Ram Cuban", "neck", D, { svg: img("neck", 189, 294, 134) });
   item("arms_divine", "Hammered Gold Cuffs", "arms", D, { art: (w) => { const ww = w + 14, a = A.arms, hh = (ww * a.h) / a.w; return `<image href="${a.src}" x="${(-ww / 2).toFixed(1)}" y="${(-hh / 2).toFixed(1)}" width="${ww}" height="${hh.toFixed(1)}" preserveAspectRatio="none"/>`; } });
   item("hand_divine", "Game Ball", "hand", D, { svg: img("hand", -26, -64, 90) });
   item("feet_divine", "Solid Gold Cleats", "feet", D, { svg: img("feet", -34, 440, 82) });
-  item("gear_divine", "Seraphim Wings", "gear", D, { behind: img("gear", 86, 112, 340) });
+  item("gear_divine", "Seraphim Wings", "gear", D, { behind: img("gear", 36, 220, 440) });
   // Full-frame pieces: background, aura, fabric tiles, ink on skin, a kiss.
   const full = (k, x, y, w, h, extra = "") => `<image href="${A[k].src}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice"${extra}/>`;
   const tile = (id, k, s) => `<pattern id="${id}" width="${s}" height="${s}" patternUnits="userSpaceOnUse"><image href="${A[k].src}" width="${s}" height="${s}"/></pattern>`;
