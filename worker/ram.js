@@ -655,7 +655,7 @@ addExpansion({ item, txt, TEXT, OUT, S, S6, mirror, sparkle, BLUE, GOLD, POSES, 
   rainbowDefs: FLEECE_PATTERNS[7][3],
   shirtCuts: (dk, dname, rarities, d) => CUTS.forEach(([ck, cname], i) => item(`shirt_${dk}_${ck}`, `${dname.replace(/ (Tee|Jersey|Shirt)$/, "")} ${cname}`, "shirt", rarities[i], { design: d, cut: ck })) });
 
-addDivine({ item, sparkle, POSES });   // photoreal tier - see divine.js
+addDivine({ item, sparkle, POSES, shirtCuts: (dk, dname, rarities, d) => CUTS.forEach(([ck, cname], i) => item(`shirt_${dk}_${ck}`, `${dname.replace(/ (Tee|Jersey|Shirt)$/, "")} ${cname}`, "shirt", rarities[i], { design: d, cut: ck })) });   // photoreal tier - see divine.js
 for (const id of Object.values(DEFAULT_LOOK)) ITEMS[id].starter = true;
 
 export const SLOTS = ["base", "pose", "bg", "aura", "fleece", "horns", "shirt", "head", "eyes", "nose", "mouth", "neck", "arms", "hand", "feet", "gear", "tattoo", "marks", "finish"];
