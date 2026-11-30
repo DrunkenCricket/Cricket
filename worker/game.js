@@ -14,6 +14,7 @@ import { DurableObject } from "cloudflare:workers";
 import { ITEMS, RARITY, FIRST_CRATE, SLOTS, SLOT_NAMES, BODY_TYPES } from "./ram.js";
 import { lockerUser } from "./auth.js";
 import { COMMON, propSquares, hitsFor, playerHits, bingos, explain } from "./bingo.js";
+import { BRACKET_COST, MAX_BRACKETS, seasonOf, fetchField, cleanPicks, awards, sumAwards } from "./bracket.js";
 export const CONFIRM_MS = 5 * 60_000;   // a mark counts toward bingos once it has held up for 5 minutes
 export const BINGO_CRATES = 5, BLACKOUT_CRATES = 10;   // a blackout (every square) is 10 crates total, not 10 on top
 
@@ -84,7 +85,7 @@ const rarityLine = (it) => `${RARITY[it.rarity]?.label || "Secret"} ${SLOT_NAMES
 // Crate pool: everything except base looks (the girl base comes from the first crate) and the secret finish.
 const POOL = {};
 for (const it of Object.values(ITEMS)) {
-  if (it.slot === "base" || it.rarity === "secret" || it.starter) continue;
+  if (it.slot === "base" || it.rarity === "secret" || it.starter || it.exclusive) continue;   // exclusive: prizes only, never in crates
   (POOL[it.rarity] ||= []).push(it.id);
 }
 
@@ -108,6 +109,8 @@ export class Game extends DurableObject {
     try { this.sql.exec("ALTER TABLE fights ADD COLUMN token TEXT"); } catch {}       // to close the challenge message when it expires
     try { this.sql.exec("ALTER TABLE fights ADD COLUMN msg_id TEXT"); } catch {}
     try { this.sql.exec("ALTER TABLE entries ADD COLUMN units INTEGER DEFAULT 1"); } catch {}   // stake: units x PROP_COST RUTS, wins units crates
+    this.sql.exec("CREATE TABLE IF NOT EXISTS brackets (season INTEGER, user_id TEXT, n INTEGER, picks TEXT, tiebreak INTEGER, updated INTEGER, PRIMARY KEY (season, user_id, n))");
+    try { this.sql.exec("ALTER TABLE users ADD COLUMN tiers TEXT DEFAULT '{}'"); } catch {}   // crates that roll a set rarity or better: {"rare":2}
     this.sql.exec("CREATE TABLE IF NOT EXISTS bingo (user_id TEXT, event_id TEXT, name TEXT, card TEXT, rerolls INTEGER DEFAULT 0, created INTEGER, PRIMARY KEY (user_id, event_id))");   // who posted each bet (older bets: null)
   }
 
@@ -334,14 +337,15 @@ export class Game extends DurableObject {
   }
 
   // ---------- crates ----------
-  roll(uid, u) {
+  roll(uid, u, min = null) {
     const owned = this.owned(uid);
-    const next = FIRST_CRATE.find((id) => !owned.has(id));   // girl ram first, then the nose ring, for everyone
+    const next = !min && FIRST_CRATE.find((id) => !owned.has(id));   // girl ram first, then the nose ring, for everyone
     if (next) return { id: next, guaranteed: true };
     if (rand(UNCANNY_ODDS) === 0) return { id: "finish_uncanny" };
     // Every 10th crate a player opens is Rare or better (same odds between the rare+ tiers).
     const pity = (u.opened + 1) % 10 === 0;
-    const tiers = Object.entries(RARITY).filter(([k]) => POOL[k]?.length && !(pity && k === "common"));
+    const rank = Object.keys(RARITY), floor = min ? rank.indexOf(min) : 0;   // a Rare crate rolls Rare or better at the normal odds
+    const tiers = Object.entries(RARITY).filter(([k]) => POOL[k]?.length && rank.indexOf(k) >= floor && !(pity && k === "common"));
     let r = rand(tiers.reduce((s, [, v]) => s + v.weight, 0));
     for (const [k, v] of tiers) {
       if ((r -= v.weight) < 0) return { id: POOL[k][rand(POOL[k].length)], pity };
@@ -351,6 +355,17 @@ export class Game extends DurableObject {
   openCrate(uid, name, freeOnly = false) {
     let u = this.user(uid, name);
     let bought = false;
+    // Prize crates with a set rarity open first, best first.
+    const held = JSON.parse(u.tiers || "{}"), best = Object.keys(RARITY).reverse().find((t) => held[t] > 0);
+    if (best) {
+      held[best]--; if (!held[best]) delete held[best];
+      this.sql.exec("UPDATE users SET tiers=?, opened = opened + 1 WHERE id=?", JSON.stringify(held), uid);
+      const { id } = this.roll(uid, u, best), it = ITEMS[id], dupe = this.owned(uid).has(id);
+      let refund = 0;
+      if (dupe) { refund = RARITY[it.rarity]?.refund || 10; this.pay(`dupe:${crypto.randomUUID()}`, uid, refund, `Duplicate ${it.name}`); }
+      else this.sql.exec("INSERT INTO items (user_id,item_id,ts) VALUES (?,?,?)", uid, id, Date.now());
+      return { item: pub(it), dupe, refund, tier: best, bought: false, user: this.one("SELECT * FROM users WHERE id=?", uid) };
+    }
     if (u.crates < 1 && freeOnly) return { error: "You don't have a crate waiting. Win bets, top the weekly pick'em, or buy one with **/crate**." };
     if (u.crates < 1) {
       if (u.points < CRATE_COST) return { error: `A crate costs **${CRATE_COST} RUTS**. You have **${u.points}**. Every pick'em vote pays ${VOTE_POINTS}, and right ones pay ${PICK_POINTS} more.` };
@@ -744,6 +759,7 @@ export class Game extends DurableObject {
     try { await this.syncVotes(); } catch (e) { console.log("votes", e); }
     const n = await this.resolveProps();
     try { await this.bingoGame(); await this.bingoUpdate(); } catch (e) { console.log("bingo", e); }
+    try { await this.bracketSettle(); } catch (e) { console.log("bracket", e); }
     return n;
   }
 
@@ -909,6 +925,65 @@ export class Game extends DurableObject {
     if (changed) this.payBingos(key, "Rest of NFL bingo");
   }
 
+  // ---------- Playoff bracket ----------
+  // The field comes from ESPN (cached here a minute). Scores are worked out on read; only payouts write.
+  async bracketField(season = seasonOf()) {
+    if (this._bf?.season === season && Date.now() - this._bf.at < 60_000) return this._bf.f;
+    const f = await fetchField(season);
+    this._bf = { season, at: Date.now(), f };
+    return f;
+  }
+  async bracketView(uid) {
+    const f = await this.bracketField(), season = f.season, locked = !!f.lock && Date.now() >= f.lock;
+    const rows = this.all("SELECT b.*, u.name FROM brackets b LEFT JOIN users u ON u.id = b.user_id WHERE b.season=?", season);
+    const scored = rows.map((r) => ({ ...r, picks: JSON.parse(r.picks || "{}"), earned: sumAwards(awards(f, JSON.parse(r.picks || "{}"), r.tiebreak)) }));
+    const board = locked ? scored.map((r) => ({ name: shown(r.name), n: r.n, ruts: r.earned.ruts })).sort((a, b) => b.ruts - a.ruts).slice(0, 15) : [];
+    const mine = scored.filter((r) => r.user_id === uid).sort((a, b) => a.n - b.n).map((r) => ({ n: r.n, picks: r.picks, tiebreak: r.tiebreak, earned: locked ? r.earned : null }));
+    const u = uid && this.one("SELECT points FROM users WHERE id=?", uid);
+    return { field: f, locked, brackets: mine, board, points: u?.points ?? null, cost: BRACKET_COST, max: MAX_BRACKETS };
+  }
+  /** Save bracket n. Bracket 1 is free; starting each one after it costs BRACKET_COST RUTS. */
+  async saveBracket(uid, name, n, picks, tiebreak) {
+    const f = await this.bracketField(), season = f.season;
+    if (!f.ready) return { error: "Brackets open when the playoff field is set." };
+    if (Date.now() >= f.lock) return { error: "Brackets are locked. The playoffs have started." };
+    n = Math.floor(Number(n));
+    const have = this.all("SELECT n FROM brackets WHERE season=? AND user_id=?", season, uid).map((r) => r.n);
+    if (!have.includes(n)) {
+      if (n > MAX_BRACKETS) return { error: `You can have up to ${MAX_BRACKETS} brackets.` };
+      if (n !== have.length + 1) return { error: `Start bracket ${have.length + 1} first.` };
+      const u = this.user(uid, name);
+      if (n > 1) {
+        if (u.points < BRACKET_COST) return { error: `A new bracket costs ${BRACKET_COST} RUTS. You have ${u.points}.` };
+        this.pay(`bracketbuy:${season}:${uid}:${n}`, uid, -BRACKET_COST, `Playoff bracket #${n}`);
+      }
+    }
+    const tb = tiebreak == null || tiebreak === "" ? null : Math.max(0, Math.min(200, Math.floor(Number(tiebreak)) || 0));
+    this.sql.exec("INSERT INTO brackets (season,user_id,n,picks,tiebreak,updated) VALUES (?,?,?,?,?,?) ON CONFLICT(season,user_id,n) DO UPDATE SET picks=excluded.picks, tiebreak=excluded.tiebreak, updated=excluded.updated",
+      season, uid, n, JSON.stringify(cleanPicks(f, picks || {})), tb, Date.now());
+    return this.bracketView(uid);
+  }
+  /** Pay every award once, but only look when another playoff game has gone final. */
+  async bracketSettle() {
+    const season = seasonOf();
+    if (!this.one("SELECT 1 AS x FROM brackets WHERE season=? LIMIT 1", season)) return;
+    const f = await this.bracketField(season), finals = f.games.filter((g) => g.state === "post").map((g) => g.id).sort().join(",");
+    if (!finals || this.meta(`bracketFinals:${season}`) === finals) return;
+    for (const r of this.all("SELECT * FROM brackets WHERE season=?", season))
+      for (const a of awards(f, JSON.parse(r.picks || "{}"), r.tiebreak)) this.grant(`bracket:${season}:${r.user_id}:${r.n}:${a.k}`, r.user_id, a, `Bracket #${r.n}: ${a.why}`);
+    this.meta(`bracketFinals:${season}`, finals);
+  }
+  /** One payout: RUTS through the ledger (pays once per key), then its crates and item. */
+  grant(key, uid, { ruts = 0, crates = {}, item = null }, reason) {
+    const parts = Object.entries(crates).map(([t, n]) => `${n} ${RARITY[t]?.label || t}`);
+    if (!this.pay(key, uid, ruts, reason + (ruts ? ` - ${ruts} RUTS` : "") + (parts.length ? `, ${parts.join(" + ")} crate${parts.length > 1 || Object.values(crates)[0] > 1 ? "s" : ""}` : "") + (item ? `, ${ITEMS[item]?.name}` : ""))) return false;
+    const plain = crates.common || 0, held = JSON.parse(this.one("SELECT tiers FROM users WHERE id=?", uid)?.tiers || "{}");
+    for (const [t, n] of Object.entries(crates)) if (t !== "common") held[t] = (held[t] || 0) + n;
+    this.sql.exec("UPDATE users SET crates = crates + ?, tiers = ? WHERE id=?", plain, JSON.stringify(held), uid);
+    if (item && ITEMS[item]) this.sql.exec("INSERT INTO items (user_id,item_id,ts) VALUES (?,?,?) ON CONFLICT DO NOTHING", uid, item, Date.now());
+    return true;
+  }
+
   // ---------- read models ----------
   wallet(uid, name) {
     const u = this.user(uid, name);
@@ -920,7 +995,7 @@ export class Game extends DurableObject {
     const u = this.one("SELECT * FROM users WHERE id=?", uid) || this.user(uid);
     const history = this.all("SELECT delta, reason, ts FROM ledger WHERE user_id=? ORDER BY ts DESC LIMIT 25", uid);
     const got = this.all("SELECT item_id, ts FROM items WHERE user_id=? ORDER BY ts", uid).map((r) => ({ id: r.item_id, ts: r.ts }));
-    return { name: u.name, points: u.points, crates: u.crates, opened: u.opened, look: JSON.parse(u.look), items: this.inventory(uid), history, got };
+    return { name: u.name, points: u.points, crates: u.crates, tiers: JSON.parse(u.tiers || "{}"), opened: u.opened, look: JSON.parse(u.look), items: this.inventory(uid), history, got };
   }
   /** Open bets, plus anything settled in the last week, with who's in. */
   bets() {

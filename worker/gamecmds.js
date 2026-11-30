@@ -3,10 +3,11 @@ import { ITEMS, RARITY, SLOT_NAMES, BODY_TYPES, FACES, FACE_NAMES } from "./ram.
 import { lockerToken, lockerUser } from "./auth.js";
 export { lockerToken, lockerUser };
 import { BINGO_CRATES, BLACKOUT_CRATES, CRATE_COST, PICK_POINTS, VOTE_POINTS, PODIUM_RUTS, PROP_COST, FIGHT_STAKE, STATS, propMessage, shown } from "./game.js";
+import { BRACKET_COST, MAX_BRACKETS } from "./bracket.js";
 
 const SITE = "https://rams-bot.ramsherd.workers.dev";
 const GOLD = 0xffa300;
-export const GAME_COMMANDS = new Set(["points", "crate", "inventory", "equip", "unequip", "body", "ram", "prop", "ruts", "fight", "locker", "lockeroom", "lockerroom", "giveruts", "moments", "herdcommands", "bet", "skin", "bingo"]);
+export const GAME_COMMANDS = new Set(["points", "crate", "inventory", "equip", "unequip", "body", "ram", "prop", "ruts", "fight", "locker", "lockeroom", "lockerroom", "giveruts", "moments", "herdcommands", "bet", "skin", "bingo", "bracket"]);
 
 const game = (env) => env.GAME.get(env.GAME.idFromName("main"));
 const who = (i) => i.member?.user || i.user;
@@ -31,7 +32,7 @@ export async function gameCommand(i, env, ctx) {
       const top = await g.leaders();
       return msg({ embeds: [{
         title: `💰 ${w.user.name || "RUTS"}`,
-        description: `<@${target}>  **${w.user.points} RUTS**  •  #${w.rank}\n📦 Crates waiting: **${w.user.crates}**  •  Items: **${w.items}**`,
+        description: `<@${target}>  **${w.user.points} RUTS**  •  #${w.rank}\n📦 Crates waiting: **${w.user.crates}**${Object.entries(JSON.parse(w.user.tiers || "{}")).map(([t, n]) => ` + **${n} ${t[0].toUpperCase() + t.slice(1)}**`).join("")}  •  Items: **${w.items}**`,
         color: GOLD,
         fields: [
           { name: "Recent", value: w.recent.map((r) => `\`${r.delta >= 0 ? "+" : ""}${r.delta}\` ${r.reason}`).join("\n") || "Nothing yet. Correct picks pay 10 RUTS.", inline: true },
@@ -95,6 +96,12 @@ export async function gameCommand(i, env, ctx) {
         components: [{ type: 1, components: [{ type: 2, style: 5, url: link, label: "Enter the Locker Room", emoji: { name: "🎒" } }] }] }, true);
     }
 
+    case "bracket": {
+      await g.user(uid, name);
+      const link = `${SITE}/bracket#t=${await lockerToken(env, uid, 24 * 7)}`;
+      return msg({ content: `🏆 **Road to SoFi**: pick every playoff game. Your first bracket is free, more are ${BRACKET_COST} RUTS each (up to ${MAX_BRACKETS}). Every correct pick pays **40 RUTS** plus crates: Wild Card 1 crate, Divisional 2 Rare, Conference 2 Epic + 2 Legendary, and the champion a **Mythic crate + the 2026 Crown**. Calling both teams in a game pays 40 more, the exact Super Bowl total 100. This link is yours for a week.`,
+        components: [{ type: 1, components: [{ type: 2, style: 5, url: link, label: "Open my bracket", emoji: { name: "🏆" } }] }] }, true);
+    }
     case "bingo": {
       await g.user(uid, name);
       const bg = await g.bingoGame();

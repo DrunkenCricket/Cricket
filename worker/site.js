@@ -8,6 +8,7 @@
 import { renderRam, ITEMS, SLOT_NAMES, RARITY, BODY_TYPES, DEFAULT_LOOK, FACES, FACE_NAMES } from "./ram.js";
 import { lockerUser } from "./gamecmds.js";
 import { CRATE_COST, PROP_COST, MAX_UNITS, propMessage } from "./game.js";
+import { bracketPage } from "./bracket.js";
 
 const RAW = "https://raw.githubusercontent.com/DrunkenCricket/Cricket/main/";
 const APP_ID = "1574684181361852416";
@@ -335,6 +336,16 @@ export async function handleSite(request, env, ctx) {
         headers: { "Content-Type": "application/json", Authorization: `Bot ${env.DISCORD_BOT_TOKEN}` }, body: JSON.stringify(propMessage(r.prop, r.count)) }).catch(() => {}));
     return json({ ok: true, count: r.count, points: r.user?.points }, 0);
   }
+  if (pathname === "/bracket") return new Response(bracketPage(), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });
+  if (pathname === "/api/bracket" && request.method === "POST" && env.GAME) {   // your brackets (op "save" to save one), the field and the board
+    let body = {};
+    try { body = await request.json(); } catch {}
+    const uid = await lockerUser(env, body.t);
+    if (!uid) return json({ error: "Your bracket link expired. Run /bracket in Discord for a new one." }, 0);
+    const g = env.GAME.get(env.GAME.idFromName("main"));
+    try { return json(body.op === "save" ? await g.saveBracket(uid, null, body.n, body.picks, body.tiebreak) : await g.bracketView(uid), 0); }
+    catch (e) { return json({ error: String(e.message || e) }, 0); }
+  }
   if (pathname === "/api/payouts" && env.GAME) return json(await env.GAME.get(env.GAME.idFromName("main")).payouts(), 0);
   if (pathname === "/api/bingo/why" && env.GAME) {   // what the Rams card's squares see in the live feed (for checking marks)
     const g = env.GAME.get(env.GAME.idFromName("main")), bg = await g.bingoGame();
@@ -499,7 +510,7 @@ function lockerPage() {
     rarity: Object.fromEntries(Object.entries(RARITY).map(([k, v]) => [k, { label: v.label, weight: v.weight, color: "#" + v.color.toString(16).padStart(6, "0") }])),
     // every crate item, for the spinning reel
     // the whole catalog (the secret finish stays hidden until someone owns it); [id, name, slot, rarity, starter]
-    items: Object.values(ITEMS).filter((i) => i.rarity !== "secret").map((i) => [i.id, i.name, i.slot, i.rarity, i.starter ? 1 : 0]),
+    items: Object.values(ITEMS).filter((i) => i.rarity !== "secret" && !i.exclusive).map((i) => [i.id, i.name, i.slot, i.rarity, i.starter ? 1 : 0]),
   };
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Locker Room</title><meta name="robots" content="noindex">
@@ -602,11 +613,11 @@ async function call(op, extra) {
   return d;
 }
 function draw() {
-  $("sub").innerHTML = h(S.name || "Your ram") + " · <b>" + S.points + " RUTS</b> · " + S.crates + " crate" + (S.crates === 1 ? "" : "s") + " waiting · " + S.items.length + " items · 🎯 Rare+ in " + (10 - (S.opened % 10)) + (10 - (S.opened % 10) === 1 ? " crate" : " crates");
+  $("sub").innerHTML = h(S.name || "Your ram") + " · <b>" + S.points + " RUTS</b> · " + S.crates + " crate" + (S.crates === 1 ? "" : "s") + " waiting" + Object.entries(S.tiers || {}).map(([t, n]) => " + " + n + " " + (M.rarity[t]?.label || t)).join("") + " · " + S.items.length + " items · 🎯 Rare+ in " + (10 - (S.opened % 10)) + (10 - (S.opened % 10) === 1 ? " crate" : " crates");
   $("bodies").innerHTML = Object.entries(M.bodies).map(([k, n]) => '<button data-b="' + k + '" class="' + ((S.look.body || "med") === k ? "on" : "") + '">' + n + "</button>").join(" ");
   $("skins").innerHTML = Object.entries(M.skins).map(([k, [n, c]]) => '<button class="sk' + ((S.look.face || "tan") === k ? " on" : "") + '" data-skin="' + k + '" title="' + n + '" style="background:' + c + '"></button>').join("");
   const b = $("buy");
-  if (!busy) { b.textContent = S.crates > 0 ? "📦 Open crate (" + S.crates + ")" : "📦 Buy crate · " + M.cost + " RUTS"; b.disabled = S.crates < 1 && S.points < M.cost; }
+  if (!busy) { const waiting = S.crates + Object.values(S.tiers || {}).reduce((x, y) => x + y, 0); b.textContent = waiting > 0 ? "📦 Open crate (" + waiting + ")" : "📦 Buy crate · " + M.cost + " RUTS"; b.disabled = waiting < 1 && S.points < M.cost; }
   // Wardrobe: every section, every option. Owned items wear on click; locked ones show what's out there.
   const owned = new Set(S.items.map((i) => i.id).concat(M.items.filter((i) => i[4]).map((i) => i[0])));
   const catalog = M.items.concat(S.items.filter((i) => !M.items.some((m) => m[0] === i.id)).map((i) => [i.id, i.name, i.slot, i.rarity, 0]));

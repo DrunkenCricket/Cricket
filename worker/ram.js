@@ -252,6 +252,12 @@ const HEADS = [
   ["headset", "Coach Headset", "epic", `<path d="M 176 210 C 176 100, 336 100, 336 210" fill="none" stroke="#222" stroke-width="12"/><rect x="160" y="196" width="28" height="44" rx="10" fill="#222" ${S6}/><rect x="324" y="196" width="28" height="44" rx="10" fill="#222" ${S6}/><path d="M 174 236 C 180 300, 220 330, 240 330" stroke="#222" stroke-width="6" fill="none"/><circle cx="244" cy="330" r="8" fill="#222"/>`],
 ];
 for (const [k, n, r, svg] of HEADS) item(`head_${k}`, n, "head", r, { svg });
+// Prize only (never in crates): calling the Super Bowl champion in the playoff bracket.
+item("head_crown_2026", "2026 Crown", "head", "mythic", { exclusive: true, svg:
+  `<path d="M 192 160 L 180 92 L 222 126 L 256 74 L 290 126 L 332 92 L 320 160 Z" fill="${GOLD}" ${S}/>` +
+  `<circle cx="180" cy="90" r="9" fill="#ffc82c" ${S6}/><circle cx="256" cy="72" r="10" fill="#ffc82c" ${S6}/><circle cx="332" cy="90" r="9" fill="#ffc82c" ${S6}/>` +
+  `<rect x="188" y="146" width="136" height="24" rx="6" fill="#ffc82c" ${S}/><circle cx="256" cy="158" r="7" fill="${BLUE}"/><circle cx="222" cy="158" r="5" fill="#d7263d"/><circle cx="290" cy="158" r="5" fill="#d7263d"/>` +
+  `<text x="256" y="122" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="900" font-size="20" fill="${BLUE}">26</text>` });
 
 // ---------- EYES (~15) & MOUTH (~15), head space ----------
 const glasses = (lens, frame = "#111", shape = "rect") => `<path d="M 188 240 L 324 240" stroke="${frame}" stroke-width="10"/>${shape === "round"
