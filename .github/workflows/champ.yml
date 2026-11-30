@@ -5,6 +5,10 @@ on:
       users:
         description: Discord user ids to give Weekly Winner, comma separated
         required: true
+      diag:
+        description: Only print these members' roles (comma separated ids), change nothing
+        required: false
+        default: ""
 permissions:
   contents: write
 jobs:
@@ -15,9 +19,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python champ_demo.py
+      - run: if [ -n "$DIAG_USERS" ]; then python role_diag.py; else python champ_demo.py; fi
         env:
           CHAMP_USERS: ${{ inputs.users }}
+          DIAG_USERS: ${{ inputs.diag }}
           DISCORD_PICKEM_WEBHOOK: ${{ secrets.DISCORD_PICKEM }}
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
       - run: |
