@@ -99,7 +99,7 @@ export async function gameCommand(i, env, ctx) {
     case "bracket": {
       await g.user(uid, name);
       const link = `${SITE}/bracket#t=${await lockerToken(env, uid, 24 * 7)}`;
-      return msg({ content: `🏆 **Road to SoFi**: pick every playoff game. Your first bracket is free, more are ${BRACKET_COST} RUTS each (up to ${MAX_BRACKETS}). Every correct pick pays **40 RUTS** plus crates: Wild Card 1 crate, Divisional 2 Rare, Conference 2 Epic + 2 Legendary, and the champion a **Mythic crate + the 2026 Crown**. Calling both teams in a game pays 40 more, the exact Super Bowl total 100. This link is yours for a week.`,
+      return msg({ content: `🏆 **Prove your worth, earn your crown.** First bracket's on **WHOSE HOUSE?** Extra brackets are ${BRACKET_COST} RUTS.`,
         components: [{ type: 1, components: [{ type: 2, style: 5, url: link, label: "Open my bracket", emoji: { name: "🏆" } }] }] }, true);
     }
     case "bingo": {
