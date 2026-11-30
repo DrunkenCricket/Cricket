@@ -14,7 +14,7 @@ import { DurableObject } from "cloudflare:workers";
 import { ITEMS, RARITY, FIRST_CRATE, SLOTS, SLOT_NAMES, BODY_TYPES } from "./ram.js";
 import { lockerUser } from "./auth.js";
 import { COMMON, propSquares, hitsFor, playerHits, bingos, explain } from "./bingo.js";
-import { BRACKET_COST, MAX_BRACKETS, seasonOf, fetchField, cleanPicks, awards, sumAwards } from "./bracket.js";
+import { BRACKET_COST, MAX_BRACKETS, seasonOf, fetchField, cleanPicks, awards, sumAwards, actualPicks } from "./bracket.js";
 export const CONFIRM_MS = 5 * 60_000;   // a mark counts toward bingos once it has held up for 5 minutes
 export const BINGO_CRATES = 5, BLACKOUT_CRATES = 10;   // a blackout (every square) is 10 crates total, not 10 on top
 
@@ -940,7 +940,16 @@ export class Game extends DurableObject {
     const board = locked ? scored.map((r) => ({ name: shown(r.name), n: r.n, ruts: r.earned.ruts })).sort((a, b) => b.ruts - a.ruts).slice(0, 15) : [];
     const mine = scored.filter((r) => r.user_id === uid).sort((a, b) => a.n - b.n).map((r) => ({ n: r.n, picks: r.picks, tiebreak: r.tiebreak, earned: locked ? r.earned : null }));
     const u = uid && this.one("SELECT points FROM users WHERE id=?", uid);
-    return { field: f, locked, brackets: mine, board, points: u?.points ?? null, cost: BRACKET_COST, max: MAX_BRACKETS };
+    return { field: f, locked, me: uid, brackets: mine, board, points: u?.points ?? null, cost: BRACKET_COST, max: MAX_BRACKETS };
+  }
+  /** What a share card needs: one saved bracket (or the real results with uid "results"). */
+  async bracketCard(uid, n) {
+    const f = await this.bracketField();
+    if (uid === "results") return { f, picks: actualPicks(f), title: "The real bracket", sub: `${f.season} NFL playoffs` };
+    const r = this.one("SELECT b.*, u.name FROM brackets b LEFT JOIN users u ON u.id = b.user_id WHERE b.season=? AND b.user_id=? AND b.n=?", f.season, uid, Number(n));
+    if (!r) return null;
+    const picks = JSON.parse(r.picks || "{}"), e = sumAwards(awards(f, picks, r.tiebreak));
+    return { f, picks, tiebreak: r.tiebreak, title: "Road to SoFi", sub: `${shown(r.name) || "Ram"}'s bracket #${r.n}${e.ruts ? ` - ${e.ruts} RUTS earned` : ""}` };
   }
   /** Save bracket n. Bracket 1 is free; starting each one after it costs BRACKET_COST RUTS. */
   async saveBracket(uid, name, n, picks, tiebreak) {

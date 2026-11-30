@@ -136,7 +136,7 @@ footer{border-top:1px solid var(--line);background:#0d1430;position:sticky;botto
 <header><div class="w"><div class="cn" style="font-weight:800;font-size:28px">Road to SoFi</div><div class="chips" id="chips"></div></div></header>
 <main><div class="w" id="app"><p class="msg">Loading the bracket...</p></div></main>
 <footer id="foot" hidden><div class="w"><div style="flex:1 1 260px"><div class="big" id="count"></div><div class="note" id="sub"></div></div>
-<button class="btn" id="back">Back</button><button class="btn go" id="next">Next round</button></div></footer>
+<a class="btn" id="share" target="_blank" style="display:inline-flex;align-items:center;text-decoration:none" hidden>Share card</a><button class="btn" id="back">Back</button><button class="btn go" id="next">Next round</button></div></footer>
 <script>
 const T=new URLSearchParams(location.hash.slice(1)).get("t")||"";
 const R=["Wild Card","Divisional","Conference","Super Bowl"],PTS=["1 crate","2 Rare crates","2 Epic + 2 Legendary","Mythic + Crown"],PER=[6,4,2,1];
@@ -176,7 +176,7 @@ if(msg)x+='<p class="note'+(/error|expired|enough|only/i.test(msg)?" err":"")+'"
 $("app").innerHTML=x;$("foot").hidden=false;
 $("count").textContent=(done+dd+dc+(P.sb?1:0))+" of 13 picked"+(dirty?" - not saved":"");
 $("sub").textContent=D.locked?"Locked. Payouts land as each game goes final.":"Edits are free until the first Wild Card kickoff, "+new Date(f.lock).toLocaleString([], {weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
-$("back").disabled=round===0;$("next").textContent=round<3?"Next round":D.locked?"Done":"Save bracket";}
+$("back").disabled=round===0;const sh=$("share"),sv=D.brackets.find((y)=>y.n===cur);sh.hidden=!sv||!D.me;if(sv&&D.me)sh.href="/bracket/card/"+D.me+"/"+cur;$("next").textContent=round<3?"Next round":D.locked?"Done":"Save bracket";}
 document.addEventListener("click",async(e)=>{const t=e.target.closest("button");if(!t||busy)return;
 if(t.dataset.k){pick(t.dataset.k,t.dataset.t);return;}
 if(t.dataset.r){round=+t.dataset.r;msg="";draw();return;}
@@ -187,5 +187,109 @@ if(t.id==="next"){if(round<3){round++;draw();return;}if(D.locked)return;busy=tru
 if(r.error){msg=r.error;draw();return;}D=r;dirty=false;msg="Saved.";draw();}});
 document.addEventListener("input",(e)=>{if(e.target.id==="tb"){TB=e.target.value.replace(/\\D/g,"");dirty=true;$("count").textContent=$("count").textContent.replace(/( - not saved)?$/," - not saved");}});
 if(!T)$("app").innerHTML='<p class="msg">Run <b>/bracket</b> in Discord to get your link.</p>';else load().catch(()=>{$("app").innerHTML='<p class="msg err">Could not load the bracket. Try again.</p>';});
+</script></body></html>`;
+}
+
+/** The real bracket so far: each slot filled with the team that actually won it. */
+export function actualPicks(f) {
+  const P = {}, won = (r, t) => f.games.some((g) => g.r === r && g.state === "post" && g.teams.some((x) => x.t === t && x.win));
+  for (const r of [0, 1, 2]) for (const c of ["A", "N"]) for (let i = 0; i < 3; i++) {
+    const k = c + ROUND[r] + i, m = matchups(f, P)[k];
+    const w = m && m.find((t) => t && won(r, t));
+    if (w) P[k] = w;
+  }
+  const w = matchups(f, P).sb.find((t) => t && won(3, t));
+  if (w) P.sb = w;
+  return P;
+}
+
+/** Shareable 1920x1080 bracket card (SVG). */
+export function bracketSVG(f, P, { title = "Road to SoFi", sub = "", tiebreak = null } = {}) {
+  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const FONT = "'Barlow Condensed','Arial Narrow',Impact,sans-serif";
+  const W = 220, BH = 44, GAP = 4, BOX = BH * 2 + GAP, M = matchups(f, P);
+  const won = (r, t) => f.games.some((g) => g.r === r && g.state === "post" && g.teams.some((x) => x.t === t && x.win));
+  const out = (r, t) => f.games.some((g) => g.r <= r && g.state === "post" && g.teams.some((x) => x.t === t && !x.win));
+  const color = (r, t) => won(r, t) ? "#2fbf71" : out(r, t) ? "#e5484d" : "#ffc82c";
+  const seed = (t) => { const s = f.seeds[f.conf[t]] || {}; return Object.keys(s).find((k) => s[k] === t) || ""; };
+  // columns: AFC flows right, NFC flows left, both into the Super Bowl
+  const X = { Aw: 40, Ad: 300, Ac: 560, sb: 850, Nc: 1140, Nd: 1400, Nw: 1660 };
+  const TOP = { w: [300, 520, 740], d: [410, 630], c: [520], sb: [520] };
+  const bars = [], lines = [], labels = [];
+  const pos = {};   // where each team sits in each slot: pos[slot][team] = {x, y}
+  const box = (slot, x, y, r) => {
+    pos[slot] = {};
+    (M[slot] || [null, null]).forEach((t, j) => {
+      const by = y + j * (BH + GAP), picked = t && P[slot] === t, chip = picked ? color(r, t) : j ? "#16224d" : "#1d2f6b";
+      pos[slot][t || "_" + j] = { x, y: by + BH / 2 };
+      bars.push(`<polygon points="${x + 10},${by} ${x + W},${by} ${x + W - 10},${by + BH} ${x},${by + BH}" fill="#0f1733"/>`,
+        `<polygon points="${x + 10},${by} ${x + 52},${by} ${x + 42},${by + BH} ${x},${by + BH}" fill="#0a1029"/>`,
+        `<polygon points="${x + W - 36},${by} ${x + W},${by} ${x + W - 10},${by + BH} ${x + W - 46},${by + BH}" fill="${chip}"/>`,
+        `<text x="${x + 28}" y="${by + 29}" text-anchor="middle" font-family="${FONT}" font-style="italic" font-weight="700" font-size="18" fill="#6f7ba3">${esc(t && slot !== "sb" ? seed(t) : slot === "sb" ? (j ? "NFC" : "AFC") : "")}</text>`,
+        `<text x="${x + 60}" y="${by + 31}" font-family="${FONT}" font-style="italic" font-weight="800" font-size="26" letter-spacing="1"${t && (f.names[t] || t).length > 8 ? ` textLength="${W - 112}" lengthAdjust="spacingAndGlyphs"` : ""} fill="${!t ? "#3a4677" : picked ? (out(r, t) ? "#9aa6c7" : "#ffffff") : "#b8c2e0"}"${picked && out(r, t) ? ' text-decoration="line-through"' : ""}>${esc((t ? f.names[t] || t : "TBD").toUpperCase())}</text>`);
+    });
+  };
+  const label = (x, y, text, anchor = "start") => labels.push(`<text x="${anchor === "end" ? x + W : x + 4}" y="${y - 14}" text-anchor="${anchor}" font-family="${FONT}" font-style="italic" font-weight="700" font-size="24" letter-spacing="1.5" fill="#ffc82c">${esc(text.toUpperCase())}</text>`);
+  for (const c of ["A", "N"]) {
+    const end = c === "N" ? "end" : "start";
+    TOP.w.forEach((y, i) => { box(c + "w" + i, X[c + "w"], y, 0); label(X[c + "w"], y, i === 0 ? `${c === "A" ? "AFC" : "NFC"} Wild Card` : "", end); });
+    TOP.d.forEach((y, i) => { box(c + "d" + i, X[c + "d"], y, 1); label(X[c + "d"], y, i === 0 ? "Divisional" : "", end); });
+    box(c + "c0", X[c + "c"], TOP.c[0], 2); label(X[c + "c"], TOP.c[0], `${c === "A" ? "AFC" : "NFC"} Championship`, end);
+  }
+  box("sb", X.sb, TOP.sb[0], 3); label(X.sb, TOP.sb[0], "Super Bowl LXI", "start");
+  // connectors: from the pick's bar to where that team shows up next
+  const link = (from, to, r, flip, lane = 0) => {
+    const t = P[from], a = t && pos[from]?.[t], b = t && pos[to]?.[t];
+    if (!a || !b) return;
+    const x1 = flip ? a.x : a.x + W - 10, x2 = flip ? b.x + W - 10 : b.x, mid = (x1 + x2) / 2 + (flip ? -1 : 1) * (lane - 1) * 10;
+    lines.push(`<path d="M ${x1} ${a.y} H ${mid} V ${b.y} H ${x2}" fill="none" stroke="${color(r, t)}" stroke-width="4"/>`);
+  };
+  for (const c of ["A", "N"]) {
+    const flip = c === "N";
+    [0, 1, 2].forEach((i) => [0, 1].forEach((d) => link(c + "w" + i, c + "d" + d, 0, flip, i)));
+    [0, 1].forEach((d) => link(c + "d" + d, c + "c0", 1, flip));
+    link(c + "c0", "sb", 2, flip);
+  }
+  // the 1 seed's bye straight into the Divisional round
+  for (const c of ["A", "N"]) {
+    const t = f.seeds[c][1], b = t && pos[c + "d0"]?.[t];
+    if (b) labels.push(`<text x="${c === "A" ? X.Aw + 4 : X.Nw + W}" y="${b.y + 8}" text-anchor="${c === "A" ? "start" : "end"}" font-family="${FONT}" font-style="italic" font-weight="700" font-size="22" fill="#6f7ba3">${esc((f.names[t] || t).toUpperCase())} - BYE</text>`);
+  }
+  const champ = P.sb, cy = 700;
+  const champBox = champ ? `<path d="M 960 ${TOP.sb[0] + BOX} V ${cy}" stroke="${color(3, champ)}" stroke-width="4"/>
+<polygon points="${X.sb - 20},${cy} ${X.sb + W + 30},${cy} ${X.sb + W + 10},${cy + 110} ${X.sb - 40},${cy + 110}" fill="#0f1733" stroke="${color(3, champ)}" stroke-width="3"/>
+<text x="955" y="${cy + 38}" text-anchor="middle" font-family="${FONT}" font-style="italic" font-weight="700" font-size="22" letter-spacing="2" fill="#ffc82c">CHAMPION</text>
+<text x="955" y="${cy + 88}" text-anchor="middle" font-family="${FONT}" font-style="italic" font-weight="800" font-size="52" letter-spacing="1" fill="#ffffff">${esc((f.names[champ] || champ).toUpperCase())}</text>
+${tiebreak != null ? `<text x="955" y="${cy + 150}" text-anchor="middle" font-family="${FONT}" font-style="italic" font-weight="700" font-size="22" fill="#9aa6c7">TOTAL POINTS: ${esc(tiebreak)}</text>` : ""}` : "";
+  const legend = [["#2fbf71", "Correct pick"], ["#e5484d", "Busted"], ["#ffc82c", "Still alive"]].map(([c, l], i) =>
+    `<rect x="${[1170, 1430, 1640][i]}" y="1012" width="44" height="6" fill="${c}"/><text x="${[1224, 1484, 1694][i]}" y="1022" font-family="${FONT}" font-style="italic" font-weight="700" font-size="22" letter-spacing="1" fill="#eef2ff">${l.toUpperCase()}</text>`).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#0a1230"/><stop offset="1" stop-color="#0b3a75"/></linearGradient></defs>
+<rect width="1920" height="1080" fill="url(#bg)"/>
+<g stroke="#ffffff" stroke-opacity="0.04" stroke-width="3" fill="none"><path d="M -40 120 L 520 -40"/><path d="M 1400 1120 L 1980 760"/><path d="M 1500 860 L 1880 1100"/><rect x="60" y="860" width="420" height="260" transform="rotate(-8 270 990)"/></g>
+<text x="960" y="150" text-anchor="middle" font-family="${FONT}" font-style="italic" font-weight="800" font-size="130" letter-spacing="6" fill="#ffffff">${esc(title.toUpperCase())}</text>
+<text x="960" y="210" text-anchor="middle" font-family="${FONT}" font-style="italic" font-weight="700" font-size="36" letter-spacing="3" fill="#ffc82c">${esc(sub.toUpperCase())}</text>
+${lines.join("")}${bars.join("")}${labels.join("")}${champBox}${legend}
+<text x="40" y="1022" font-family="${FONT}" font-style="italic" font-weight="700" font-size="22" letter-spacing="1" fill="#6f7ba3">RAMS HERD - /BRACKET IN DISCORD</text>
+</svg>`;
+}
+
+/** Page around a card: full-width image plus a PNG download (Discord can't preview SVG). */
+export function cardPage(svgUrl, title) {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title.replace(/</g, "&lt;")}</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,700;1,800&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#0b1024;color:#eef2ff;font:15px Barlow,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:16px;padding:16px}
+#c{width:100%;max-width:1600px}#c svg{width:100%;height:auto;display:block;border-radius:10px}
+button{height:48px;padding:0 22px;border:none;border-radius:8px;background:#ffc82c;color:#0b1024;font:600 15px system-ui,sans-serif;cursor:pointer}</style></head>
+<body><div id="c">Loading...</div><button id="dl">Download image</button>
+<script>
+const url=${JSON.stringify(svgUrl)};let svg="";
+fetch(url).then((r)=>r.text()).then((t)=>{svg=t;document.getElementById("c").innerHTML=t;});
+// Inline the web font so the PNG matches what you see.
+async function fontCss(){try{const css=await (await fetch("https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,700;1,800&display=swap")).text();
+let out=css;for(const u of [...new Set(css.match(/https:[^)]+\\.woff2/g)||[])]){const b=await (await fetch(u)).blob();const d=await new Promise((r)=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b);});out=out.split(u).join(d);}return out;}catch{return "";}}
+document.getElementById("dl").onclick=async()=>{const css=await fontCss();const s=svg.replace(/(<svg[^>]*>)/,"$1<style>"+css+"</style>");
+const img=new Image();img.onload=()=>{const c=document.createElement("canvas");c.width=1920;c.height=1080;c.getContext("2d").drawImage(img,0,0);c.toBlob((b)=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="road-to-sofi.png";a.click();});};
+img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(s);};
 </script></body></html>`;
 }

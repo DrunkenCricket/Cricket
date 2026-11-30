@@ -8,7 +8,7 @@
 import { renderRam, ITEMS, SLOT_NAMES, RARITY, BODY_TYPES, DEFAULT_LOOK, FACES, FACE_NAMES } from "./ram.js";
 import { lockerUser } from "./gamecmds.js";
 import { CRATE_COST, PROP_COST, MAX_UNITS, propMessage } from "./game.js";
-import { bracketPage } from "./bracket.js";
+import { bracketPage, bracketSVG, cardPage } from "./bracket.js";
 
 const RAW = "https://raw.githubusercontent.com/DrunkenCricket/Cricket/main/";
 const APP_ID = "1574684181361852416";
@@ -335,6 +335,13 @@ export async function handleSite(request, env, ctx) {
       ctx.waitUntil(fetch(`https://discord.com/api/v10/channels/${r.prop.channel_id}/messages/${r.prop.message_id}`, { method: "PATCH",
         headers: { "Content-Type": "application/json", Authorization: `Bot ${env.DISCORD_BOT_TOKEN}` }, body: JSON.stringify(propMessage(r.prop, r.count)) }).catch(() => {}));
     return json({ ok: true, count: r.count, points: r.user?.points }, 0);
+  }
+  const card = pathname.match(/^\/bracket\/card\/(results|\d{5,25})(?:\/(\d))?(\.svg)?$/);   // shareable bracket card
+  if (card && env.GAME) {
+    const c = await env.GAME.get(env.GAME.idFromName("main")).bracketCard(card[1], card[2] || 1);
+    if (!c) return new Response("No bracket here.", { status: 404 });
+    if (card[3]) return new Response(bracketSVG(c.f, c.picks, c), { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=60" } });
+    return new Response(cardPage(pathname + ".svg", `${c.title} - ${c.sub}`), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=60" } });
   }
   if (pathname === "/bracket") return new Response(bracketPage(), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });
   if (pathname === "/api/bracket" && request.method === "POST" && env.GAME) {   // your brackets (op "save" to save one), the field and the board
