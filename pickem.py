@@ -302,6 +302,10 @@ def main():
     results = grading.week_results(load_state())
     delete_previous()
     if results:
+        import champ  # Weekly Winner crown and Winning Streak star roles
+        st = load_state()
+        champs, streaks = champ.crown(st, champ.week_rows(st))
+        champ.announce(results, champs, streaks)
         post(results)  # permanent record, not deleted next week
         import standings  # here, not at the top: standings imports this module
         standings.update(now)
