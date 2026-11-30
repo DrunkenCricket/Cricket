@@ -144,7 +144,7 @@ let D=null,cur=1,round=0,P={},TB="",dirty=false,busy=false,msg="";
 const $=(i)=>document.getElementById(i),h=(s)=>String(s??"").replace(/[&<>"]/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
 const nm=(t)=>t?(D.field.names[t]||t):"TBD";
 async function api(body){const r=await fetch("/api/bracket",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({t:T,...body})});return r.json();}
-async function load(op){D=await api(op||{});const b=D.brackets.find((x)=>x.n===cur)||D.brackets[0];if(b){cur=b.n;P={...b.picks};TB=b.tiebreak??"";}else{P={};TB="";}dirty=false;draw();}
+async function load(op){D=await api(op||{});if(!D.field){$("app").innerHTML='<p class="msg err">'+h(D.error||"Could not load the bracket.")+"</p>";return;}const b=D.brackets.find((x)=>x.n===cur)||D.brackets[0];if(b){cur=b.n;P={...b.picks};TB=b.tiebreak??"";}else{P={};TB="";}dirty=false;draw();}
 function seedOf(t){const s=D.field.seeds[D.field.conf[t]]||{};return Number(Object.keys(s).find((k)=>s[k]===t)||99);}
 function M(){const f=D.field,o={};for(const c of["A","N"]){const s=f.seeds[c];[[2,7],[3,6],[4,5]].forEach(([a,b],i)=>o[c+"w"+i]=[s[a],s[b]]);const w=[0,1,2].map((i)=>P[c+"w"+i]);
 if(w.every(Boolean)){const x=[...w].sort((a,b)=>seedOf(a)-seedOf(b));o[c+"d0"]=[s[1],x[2]];o[c+"d1"]=[x[0],x[1]];}else{o[c+"d0"]=[s[1],null];o[c+"d1"]=[null,null];}o[c+"c0"]=[P[c+"d0"]||null,P[c+"d1"]||null];}
