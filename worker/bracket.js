@@ -203,17 +203,47 @@ export function actualPicks(f) {
   return P;
 }
 
+// Card backdrop: a sunset over SoFi with palm silhouettes, and a faint golden (Fibonacci) spiral. Subtle by design.
+function spiral(cx, cy, k) {
+  const fib = [1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89], dirs = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
+  let x = cx, y = cy, d = "M " + x + " " + y, sq = "";
+  fib.forEach((n, i) => {
+    const r = n * k, [dx, dy] = dirs[i % 4], nx = x + dx * r, ny = y + dy * r;
+    d += ` A ${r} ${r} 0 0 1 ${nx.toFixed(1)} ${ny.toFixed(1)}`;
+    sq += `<rect x="${Math.min(x, nx).toFixed(1)}" y="${Math.min(y, ny).toFixed(1)}" width="${r}" height="${r}"/>`;
+    x = nx; y = ny;
+  });
+  return `<g fill="none" stroke="#ffffff" stroke-width="2"><g stroke-opacity="0.025">${sq}</g><path d="${d}" stroke-opacity="0.06"/></g>`;
+}
+function palm(x, y, h, flip = 1) {
+  const top = [x + flip * h * 0.18, y - h], fr = [[-150, -10], [-120, 40], [-60, 70], [40, 75], [110, 45], [150, 0], [-20, -55], [80, -50]];
+  const fronds = fr.map(([dx, dy]) => {
+    const ex = top[0] + flip * dx * h / 420, ey = top[1] + dy * h / 420 + Math.abs(dx) * h / 1400, mx = (top[0] + ex) / 2, my = Math.min(top[1], ey) - 30 * h / 420;
+    return `<path d="M ${top[0]} ${top[1]} Q ${mx} ${my - 14} ${ex} ${ey} Q ${mx} ${my + 10} ${top[0]} ${top[1] + 6} Z"/>`;
+  }).join("");
+  const w = h * 0.05;
+  return `<path d="M ${x - w} ${y} Q ${x + flip * h * 0.02} ${y - h * 0.5} ${top[0] - w * 0.4} ${top[1]} L ${top[0] + w * 0.4} ${top[1]} Q ${x + flip * h * 0.06} ${y - h * 0.5} ${x + w} ${y} Z"/>${fronds}`;
+}
+const backdrop = () => `<defs><linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a45" stop-opacity="0"/><stop offset="0.55" stop-color="#ff7a45" stop-opacity="0.10"/><stop offset="1" stop-color="#ff4f8b" stop-opacity="0.22"/></linearGradient>
+<linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc82c"/><stop offset="1" stop-color="#ff4f8b"/></linearGradient>
+<mask id="slats"><rect width="1920" height="1080" fill="#fff"/>${[0, 1, 2, 3, 4, 5].map((i) => `<rect x="0" y="${905 + i * 26}" width="1920" height="${4 + i * 2}" fill="#000"/>`).join("")}</mask></defs>
+<rect y="640" width="1920" height="440" fill="url(#dusk)"/>
+<circle cx="960" cy="1080" r="300" fill="url(#sun)" opacity="0.13" mask="url(#slats)"/>
+${spiral(1470, 300, 9)}
+<g fill="#050918" opacity="0.55">${palm(70, 1090, 420, 1)}${palm(210, 1090, 300, 1)}${palm(1850, 1090, 440, -1)}${palm(1700, 1090, 290, -1)}</g>`;
+
 /** Shareable 1920x1080 bracket card (SVG). */
 export function bracketSVG(f, P, { title = "Road to SoFi", sub = "", tiebreak = null } = {}) {
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const FONT = "'Barlow Condensed','Arial Narrow',Impact,sans-serif";
-  const W = 220, BH = 44, GAP = 4, BOX = BH * 2 + GAP, M = matchups(f, P);
+  const W = 232, BH = 44, GAP = 4, BOX = BH * 2 + GAP, M = matchups(f, P);
   const won = (r, t) => f.games.some((g) => g.r === r && g.state === "post" && g.teams.some((x) => x.t === t && x.win));
   const out = (r, t) => f.games.some((g) => g.r <= r && g.state === "post" && g.teams.some((x) => x.t === t && !x.win));
   const color = (r, t) => won(r, t) ? "#2fbf71" : out(r, t) ? "#e5484d" : "#ffc82c";
+  const score = (r, t) => { const g = t && f.games.find((x) => x.r === r && x.state !== "pre" && x.teams.some((y) => y.t === t)); return g ? g.teams.find((y) => y.t === t).score : null; };
   const seed = (t) => { const s = f.seeds[f.conf[t]] || {}; return Object.keys(s).find((k) => s[k] === t) || ""; };
   // columns: AFC flows right, NFC flows left, both into the Super Bowl
-  const X = { Aw: 40, Ad: 300, Ac: 560, sb: 850, Nc: 1140, Nd: 1400, Nw: 1660 };
+  const X = { Aw: 24, Ad: 286, Ac: 548, sb: 844, Nc: 1112, Nd: 1374, Nw: 1636 };
   const TOP = { w: [300, 520, 740], d: [410, 630], c: [520], sb: [520] };
   const bars = [], lines = [], labels = [];
   const pos = {};   // where each team sits in each slot: pos[slot][team] = {x, y}
@@ -223,20 +253,21 @@ export function bracketSVG(f, P, { title = "Road to SoFi", sub = "", tiebreak = 
       const by = y + j * (BH + GAP), picked = t && P[slot] === t, chip = picked ? color(r, t) : j ? "#16224d" : "#1d2f6b";
       pos[slot][t || "_" + j] = { x, y: by + BH / 2 };
       bars.push(`<polygon points="${x + 10},${by} ${x + W},${by} ${x + W - 10},${by + BH} ${x},${by + BH}" fill="#0f1733"/>`,
-        `<polygon points="${x + 10},${by} ${x + 52},${by} ${x + 42},${by + BH} ${x},${by + BH}" fill="#0a1029"/>`,
+        `<polygon points="${x + 10},${by} ${x + 44},${by} ${x + 34},${by + BH} ${x},${by + BH}" fill="#0a1029"/>`,
         `<polygon points="${x + W - 36},${by} ${x + W},${by} ${x + W - 10},${by + BH} ${x + W - 46},${by + BH}" fill="${chip}"/>`,
-        `<text x="${x + 28}" y="${by + 29}" text-anchor="middle" font-family="${FONT}" font-style="italic" font-weight="700" font-size="18" fill="#6f7ba3">${esc(t && slot !== "sb" ? seed(t) : slot === "sb" ? (j ? "NFC" : "AFC") : "")}</text>`,
-        `<text x="${x + 60}" y="${by + 31}" font-family="${FONT}" font-style="italic" font-weight="800" font-size="26" letter-spacing="1"${t && (f.names[t] || t).length > 8 ? ` textLength="${W - 112}" lengthAdjust="spacingAndGlyphs"` : ""} fill="${!t ? "#3a4677" : picked ? (out(r, t) ? "#9aa6c7" : "#ffffff") : "#b8c2e0"}"${picked && out(r, t) ? ' text-decoration="line-through"' : ""}>${esc((t ? f.names[t] || t : "TBD").toUpperCase())}</text>`);
+        `<text x="${x + 22}" y="${by + 29}" text-anchor="middle" font-family="${FONT}" font-style="italic" font-weight="700" font-size="18" fill="#6f7ba3">${esc(t && slot !== "sb" ? seed(t) : slot === "sb" ? (j ? "NFC" : "AFC") : "")}</text>`,
+        (score(r, t) != null ? `<text x="${x + W - 50}" y="${by + 31}" text-anchor="end" font-family="${FONT}" font-style="italic" font-weight="800" font-size="26" fill="#ffffff">${score(r, t)}</text>` : ""),
+        `<text x="${x + 48}" y="${by + 31}" font-family="${FONT}" font-style="italic" font-weight="800" font-size="24"${t ? ` textLength="${Math.min(W - 138, (f.names[t] || t).length * 12)}" lengthAdjust="spacingAndGlyphs"` : ""} fill="${!t ? "#3a4677" : picked ? (out(r, t) ? "#9aa6c7" : "#ffffff") : "#b8c2e0"}"${picked && out(r, t) ? ' text-decoration="line-through"' : ""}>${esc((t ? f.names[t] || t : "TBD").toUpperCase())}</text>`);
     });
   };
-  const label = (x, y, text, anchor = "start") => labels.push(`<text x="${anchor === "end" ? x + W : x + 4}" y="${y - 14}" text-anchor="${anchor}" font-family="${FONT}" font-style="italic" font-weight="700" font-size="24" letter-spacing="1.5" fill="#ffc82c">${esc(text.toUpperCase())}</text>`);
+  const label = (x, y, text, anchor = "start") => labels.push(`<text x="${anchor === "end" ? x + W : anchor === "middle" ? x + W / 2 : x + 4}" y="${y - 14}" text-anchor="${anchor}" font-family="${FONT}" font-style="italic" font-weight="700" font-size="22" letter-spacing="1.2" fill="#ffc82c">${esc(text.toUpperCase())}</text>`);
   for (const c of ["A", "N"]) {
     const end = c === "N" ? "end" : "start";
     TOP.w.forEach((y, i) => { box(c + "w" + i, X[c + "w"], y, 0); label(X[c + "w"], y, i === 0 ? `${c === "A" ? "AFC" : "NFC"} Wild Card` : "", end); });
     TOP.d.forEach((y, i) => { box(c + "d" + i, X[c + "d"], y, 1); label(X[c + "d"], y, i === 0 ? "Divisional" : "", end); });
     box(c + "c0", X[c + "c"], TOP.c[0], 2); label(X[c + "c"], TOP.c[0], `${c === "A" ? "AFC" : "NFC"} Championship`, end);
   }
-  box("sb", X.sb, TOP.sb[0], 3); label(X.sb, TOP.sb[0], "Super Bowl LXI", "start");
+  box("sb", X.sb, TOP.sb[0], 3); label(X.sb, TOP.sb[0], "Super Bowl LXI", "middle");
   // connectors: from the pick's bar to where that team shows up next
   const link = (from, to, r, flip, lane = 0) => {
     const t = P[from], a = t && pos[from]?.[t], b = t && pos[to]?.[t];
@@ -256,17 +287,17 @@ export function bracketSVG(f, P, { title = "Road to SoFi", sub = "", tiebreak = 
     if (b) labels.push(`<text x="${c === "A" ? X.Aw + 4 : X.Nw + W}" y="${b.y + 8}" text-anchor="${c === "A" ? "start" : "end"}" font-family="${FONT}" font-style="italic" font-weight="700" font-size="22" fill="#6f7ba3">${esc((f.names[t] || t).toUpperCase())} - BYE</text>`);
   }
   const champ = P.sb, cy = 700;
-  const champBox = champ ? `<path d="M 960 ${TOP.sb[0] + BOX} V ${cy}" stroke="${color(3, champ)}" stroke-width="4"/>
+  const champBox = champ ? `<path d="M ${X.sb + W / 2} ${TOP.sb[0] + BOX} V ${cy}" stroke="${color(3, champ)}" stroke-width="4"/>
 <polygon points="${X.sb - 20},${cy} ${X.sb + W + 30},${cy} ${X.sb + W + 10},${cy + 110} ${X.sb - 40},${cy + 110}" fill="#0f1733" stroke="${color(3, champ)}" stroke-width="3"/>
-<text x="955" y="${cy + 38}" text-anchor="middle" font-family="${FONT}" font-style="italic" font-weight="700" font-size="22" letter-spacing="2" fill="#ffc82c">CHAMPION</text>
-<text x="955" y="${cy + 88}" text-anchor="middle" font-family="${FONT}" font-style="italic" font-weight="800" font-size="52" letter-spacing="1" fill="#ffffff">${esc((f.names[champ] || champ).toUpperCase())}</text>
-${tiebreak != null ? `<text x="955" y="${cy + 150}" text-anchor="middle" font-family="${FONT}" font-style="italic" font-weight="700" font-size="22" fill="#9aa6c7">TOTAL POINTS: ${esc(tiebreak)}</text>` : ""}` : "";
+<text x="${X.sb + W / 2 - 5}" y="${cy + 38}" text-anchor="middle" font-family="${FONT}" font-style="italic" font-weight="700" font-size="22" letter-spacing="2" fill="#ffc82c">CHAMPION</text>
+<text x="${X.sb + W / 2 - 5}" y="${cy + 88}" text-anchor="middle" font-family="${FONT}" font-style="italic" font-weight="800" font-size="52" letter-spacing="1" fill="#ffffff">${esc((f.names[champ] || champ).toUpperCase())}</text>
+${tiebreak != null ? `<text x="${X.sb + W / 2 - 5}" y="${cy + 150}" text-anchor="middle" font-family="${FONT}" font-style="italic" font-weight="700" font-size="22" fill="#9aa6c7">TOTAL POINTS: ${esc(tiebreak)}</text>` : ""}` : "";
   const legend = [["#2fbf71", "Correct pick"], ["#e5484d", "Busted"], ["#ffc82c", "Still alive"]].map(([c, l], i) =>
     `<rect x="${[1170, 1430, 1640][i]}" y="1012" width="44" height="6" fill="${c}"/><text x="${[1224, 1484, 1694][i]}" y="1022" font-family="${FONT}" font-style="italic" font-weight="700" font-size="22" letter-spacing="1" fill="#eef2ff">${l.toUpperCase()}</text>`).join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
 <defs><linearGradient id="bg" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#0a1230"/><stop offset="1" stop-color="#0b3a75"/></linearGradient></defs>
 <rect width="1920" height="1080" fill="url(#bg)"/>
-<g stroke="#ffffff" stroke-opacity="0.04" stroke-width="3" fill="none"><path d="M -40 120 L 520 -40"/><path d="M 1400 1120 L 1980 760"/><path d="M 1500 860 L 1880 1100"/><rect x="60" y="860" width="420" height="260" transform="rotate(-8 270 990)"/></g>
+${backdrop()}
 <text x="960" y="150" text-anchor="middle" font-family="${FONT}" font-style="italic" font-weight="800" font-size="130" letter-spacing="6" fill="#ffffff">${esc(title.toUpperCase())}</text>
 <text x="960" y="210" text-anchor="middle" font-family="${FONT}" font-style="italic" font-weight="700" font-size="36" letter-spacing="3" fill="#ffc82c">${esc(sub.toUpperCase())}</text>
 ${lines.join("")}${bars.join("")}${labels.join("")}${champBox}${legend}
