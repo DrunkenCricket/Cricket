@@ -14,7 +14,7 @@ import { DurableObject } from "cloudflare:workers";
 import { ITEMS, RARITY, FIRST_CRATE, SLOTS, SLOT_NAMES, BODY_TYPES } from "./ram.js";
 import { lockerUser } from "./auth.js";
 import { COMMON, propSquares, hitsFor, playerHits, bingos, explain } from "./bingo.js";
-import { BRACKET_COST, MAX_BRACKETS, seasonOf, fetchField, fetchSeason, fieldFor, cleanGames, cleanPicks, awards, sumAwards, actualPicks, DIVS, computeSeeds } from "./bracket.js";
+import { BRACKET_COST, MAX_BRACKETS, seasonOf, fetchField, fetchSeason, fieldFor, cleanGames, cleanPicks, awards, sumAwards, actualPicks, DIVS, computeSeeds, bracketSVG } from "./bracket.js";
 export const CONFIRM_MS = 5 * 60_000;   // a mark counts toward bingos once it has held up for 5 minutes
 export const BINGO_CRATES = 5, BLACKOUT_CRATES = 10;   // a blackout (every square) is 10 crates total, not 10 on top
 
@@ -976,6 +976,14 @@ export class Game extends DurableObject {
     if (!r) return null;
     const b = this.seat(f, r), e = sumAwards(awards(f, b.picks, r.tiebreak, b.pred));
     return { f: b.field, picks: b.picks, tiebreak: r.tiebreak, title: "Road to SoFi", sub: `${shown(r.name) || "Ram"}'s bracket #${r.n}${e.ruts ? ` - ${e.ruts} RUTS earned` : ""}` };
+  }
+  /** The share card for picks that aren't saved yet (See bracket). */
+  async bracketPreview(uid, n, picks, tiebreak, games) {
+    const f = await this.bracketField();
+    let field = f;
+    if (!f.final) { const sched = await this.bracketSeason(f.season); field = fieldFor(f, computeSeeds(DIVS, sched, cleanGames(sched, games || {})).seeds); }
+    const name = shown(this.one("SELECT name FROM users WHERE id=?", uid)?.name) || "Your";
+    return { svg: bracketSVG(field, cleanPicks(field, picks || {}), { sub: `${name}'s bracket #${Math.floor(Number(n)) || 1}`, tiebreak: tiebreak ?? null }) };
   }
   /** Save bracket n. Bracket 1 is free; starting each one after it costs BRACKET_COST RUTS. */
   async saveBracket(uid, name, n, picks, tiebreak, games) {

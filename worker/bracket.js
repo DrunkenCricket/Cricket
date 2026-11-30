@@ -171,12 +171,15 @@ footer{border-top:1px solid var(--line);background:#0d1430;position:sticky;botto
 .wks{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}.season{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
 .gms{flex:1 1 440px;min-width:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}.gms .t{height:50px;font-size:22px}.gms .t .s{width:auto;margin-left:auto}
 .pic{flex:0 1 340px;min-width:260px;display:flex;flex-direction:column;gap:18px}.pic h2{margin:0 0 4px;font:700 20px 'Barlow Condensed',sans-serif;color:var(--dim)}
+.ov{position:fixed;inset:0;background:rgba(5,9,24,.88);display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}.ov[hidden]{display:none}
+.ovc{width:100%;max-width:1400px;display:flex;flex-direction:column;gap:12px}.ovc svg{width:100%;height:auto;display:block;border-radius:10px}.ovb{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
 @media(max-width:640px){footer .note{display:none}footer .btn{flex:1}.rounds{grid-template-columns:repeat(2,minmax(0,1fr))}.t{font-size:22px;height:56px}}
 </style></head><body>
 <header><div class="w"><div style="display:flex;flex-direction:column;gap:2px"><a href="/#brackets" style="color:var(--dim);text-decoration:none;font-size:14px;font-weight:600">&larr; Rams Herd</a><div class="cn" style="font-weight:800;font-size:28px">Road to SoFi</div></div><div class="chips" id="chips"></div></div></header>
+<div class="ov" id="ov" hidden><div class="ovc"><div id="ovsvg"></div><div class="ovb"><span class="note" id="ovmsg" style="margin-right:auto;align-self:center"></span><button class="btn" id="ovclose">Keep editing</button><button class="btn go" id="ovsubmit">Submit bracket</button></div></div></div>
 <main><div class="w" id="app"><p class="msg">Loading the bracket...</p></div></main>
 <footer id="foot" hidden><div class="w"><div style="flex:1 1 260px"><div class="big" id="count"></div><div class="note" id="sub"></div></div>
-<a class="btn" id="share" target="_blank" style="display:inline-flex;align-items:center;text-decoration:none" hidden>Share card</a><button class="btn" id="back">Back</button><button class="btn go" id="next">Next round</button></div></footer>
+<a class="btn" id="share" target="_blank" style="display:inline-flex;align-items:center;text-decoration:none" hidden>Share card</a><button class="btn" id="see">See bracket</button><button class="btn" id="submit">Submit bracket</button><button class="btn" id="back">Back</button><button class="btn go" id="next">Next round</button></div></footer>
 <script>
 var __name=function(f){return f;};
 const computeSeeds=${computeSeeds.toString()};
@@ -232,9 +235,15 @@ if(msg)x+='<p class="note'+(/error|expired|enough|only/i.test(msg)?" err":"")+'"
 $("app").innerHTML=x;$("foot").hidden=false;
 $("count").textContent=(SV?gpN+" of "+openN+" games picked":(done+dd+dc+(P.sb?1:0))+" of 13 picked")+(dirty?" - not saved":"");
 $("sub").textContent=D.locked?"Locked. Payouts land as each game goes final.":"Edits are free until the first Wild Card kickoff"+(f.lock?", "+new Date(f.lock).toLocaleString([], {weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):" in January");
-$("back").disabled=SV||(round===0&&!D.predictor);const sh=$("share"),sv=D.brackets.find((y)=>y.n===cur);sh.style.display=!sv||!D.me?"none":"inline-flex";if(sv&&D.me)sh.href="/bracket/card/"+D.me+"/"+cur;$("next").textContent=SV?"Next: Wild Card":round<3?"Next round":D.locked?"Done":"Save bracket";}
+$("back").disabled=SV||(round===0&&!D.predictor);const sh=$("share"),sv=D.brackets.find((y)=>y.n===cur);sh.style.display=!sv||!D.me?"none":"inline-flex";if(sv&&D.me)sh.href="/bracket/card/"+D.me+"/"+cur;$("next").textContent=SV?"Next: Wild Card":round<3?"Next round":D.locked?"Done":"Submit bracket";$("submit").style.display=D.locked||(round===3&&!SV)?"none":"";$("ovsubmit").style.display=D.locked?"none":"";}
+async function submit(){if(D.locked||busy)return;busy=true;const r=await api({op:"save",n:cur,picks:P,games:GP,tiebreak:TB===""?null:Number(TB)});busy=false;
+if(r.error){msg=r.error;$("ovmsg").textContent=r.error;draw();return false;}D=r;dirty=false;const left=13-Object.keys(P).length;msg="Submitted."+(left>0?" "+left+" pick"+(left===1?"":"s")+" still open. You can keep editing until kickoff.":"");$("ovmsg").textContent=msg;draw();return true;}
 document.addEventListener("click",async(e)=>{const t=e.target.closest("button");if(!t||busy)return;
 if(t.dataset.k){pick(t.dataset.k,t.dataset.t);return;}
+if(t.id==="see"){busy=true;t.textContent="Loading...";const r=await api({op:"preview",n:cur,picks:P,games:GP,tiebreak:TB===""?null:Number(TB)});busy=false;t.textContent="See bracket";
+if(r.svg){$("ovsvg").innerHTML=r.svg;$("ovmsg").textContent=dirty?"Not submitted yet.":"Submitted.";$("ov").hidden=false;}else{msg=r.error||"Couldn\\'t draw the bracket.";draw();}return;}
+if(t.id==="ovclose"){$("ov").hidden=true;return;}
+if(t.id==="submit"||t.id==="ovsubmit"){await submit();return;}
 if(t.dataset.r){if(t.dataset.r==="s")SV=true;else{SV=false;round=+t.dataset.r;}msg="";draw();return;}
 if(t.dataset.wk){WK=+t.dataset.wk;draw();return;}
 if(t.dataset.g){if(D.locked||t.getAttribute("aria-disabled"))return;GP[t.dataset.g]=t.dataset.t;FC=null;reseat();dirty=true;draw();return;}
@@ -243,8 +252,7 @@ if(t.id==="clr"){if(!confirm("Clear all your regular-season picks?"))return;GP={
 if(t.dataset.b){cur=+t.dataset.b;const b=D.brackets.find((y)=>y.n===cur);P={...(b?.picks||{})};TB=b?.tiebreak??"";GP={...(b?.games||{})};FC=null;dirty=false;msg="";draw();return;}
 if(t.id==="back"){if(round===0&&D.predictor)SV=true;else round=Math.max(0,round-1);draw();return;}
 if(t.id==="buy"){if(!confirm("Start bracket "+(D.brackets.length+1)+" for "+D.cost+" RUTS?"))return;busy=true;const n=D.brackets.length+1;const r=await api({op:"save",n,picks:{}});busy=false;msg=r.error||"Bracket "+n+" started.";cur=r.error?cur:n;D=r.error?D:r;if(!r.error){P={};TB="";GP={};FC=null;SV=!!D.predictor;}draw();return;}
-if(t.id==="next"){if(SV){SV=false;round=0;draw();scrollTo(0,0);return;}if(round<3){round++;draw();return;}if(D.locked)return;busy=true;const r=await api({op:"save",n:cur,picks:P,games:GP,tiebreak:TB===""?null:Number(TB)});busy=false;
-if(r.error){msg=r.error;draw();return;}D=r;dirty=false;msg="Saved.";draw();}});
+if(t.id==="next"){if(SV){SV=false;round=0;draw();scrollTo(0,0);return;}if(round<3){round++;draw();return;}await submit();}});
 document.addEventListener("input",(e)=>{if(e.target.id==="tb"){TB=e.target.value.replace(/\\D/g,"");dirty=true;$("count").textContent=$("count").textContent.replace(/( - not saved)?$/," - not saved");}});
 if(!T)$("app").innerHTML='<p class="msg">Run <b>/bracket</b> in Discord to get your link.</p>';else load().catch(()=>{$("app").innerHTML='<p class="msg err">Could not load the bracket. Try again.</p>';});
 </script></body></html>`;

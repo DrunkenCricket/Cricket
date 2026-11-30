@@ -350,7 +350,7 @@ export async function handleSite(request, env, ctx) {
     const uid = await lockerUser(env, body.t);
     if (!uid) return json({ error: "Your bracket link expired. Run /bracket in Discord for a new one." }, 0);
     const g = env.GAME.get(env.GAME.idFromName("main"));
-    try { return json(body.op === "save" ? await g.saveBracket(uid, null, body.n, body.picks, body.tiebreak, body.games) : await g.bracketView(uid), 0); }
+    try { return json(body.op === "save" ? await g.saveBracket(uid, null, body.n, body.picks, body.tiebreak, body.games) : body.op === "preview" ? await g.bracketPreview(uid, body.n, body.picks, body.tiebreak, body.games) : await g.bracketView(uid), 0); }
     catch (e) { return json({ error: String(e.message || e) }, 0); }
   }
   if (pathname === "/api/brackets" && env.GAME) return json(await env.GAME.get(env.GAME.idFromName("main")).bracketsPublic(), 60);
