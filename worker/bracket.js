@@ -4,7 +4,7 @@
 import { DIVS, computeSeeds } from "./seeding.js";
 export { DIVS, computeSeeds };
 
-export const BRACKET_COST = 50, MAX_BRACKETS = 5, PICK_RUTS = 40, PERFECT_RUTS = 40, TOTAL_RUTS = 100, SEED_RUTS = 20, SCORE_RUTS = 50, SWAP_RUTS = 20;
+export const BRACKET_COST = 50, MAX_BRACKETS = 5, PICK_RUTS = 40, PERFECT_RUTS = 50, TOTAL_RUTS = 100, SEED_RUTS = 30, SCORE_RUTS = 50, SWAP_RUTS = 20;
 export const CROWN = "head_crown_2026";
 const ESPN = "https://site.api.espn.com/apis";
 const WEEKS = [1, 2, 3, 5];                       // Wild Card, Divisional, Conference, Super Bowl (4 is the Pro Bowl)
@@ -245,7 +245,7 @@ return '<div><div class="when">'+h(when)+'</div><div class="m">'+row(k,r,m[0],r<
 function seasonHTML(){const G=D.predictor.games,open=G.filter((g)=>g.state!=="post"),weeks=[...new Set(open.map((g)=>g.wk))];
 if(!weeks.length)return '<p class="msg">Every regular-season game is final.</p>';if(!weeks.includes(WK))WK=weeks[0];
 const fr=F(),rec=(t)=>{const r=(fr.rec||{})[t]||{w:0,l:0,t:0};return r.w+"-"+r.l+(r.t?"-"+r.t:"");};
-let x='<p class="note" style="margin:20px 0 0">Pick every game left in the regular season. Your standings set your bracket\\'s seeds, and each team you put in its exact seed pays 20 RUTS once the real field is set. After Week 18 every bracket moves to the real seeds, and your playoff picks follow their teams.</p>';
+let x='<p class="note" style="margin:20px 0 0">Pick every game left in the regular season. Your standings set your bracket\\'s seeds, and each team you put in its exact seed pays 30 RUTS once the real field is set. After Week 18 every bracket moves to the real seeds, and your playoff picks follow their teams.</p>';
 x+='<div class="wks">'+weeks.map((w)=>'<button class="chip'+(w===WK?" on":"")+'" data-wk="'+w+'">Week '+w+"</button>").join("")+(D.locked?"":'<button class="chip buy" id="fav">Pick favorites for the rest</button><button class="chip" id="clr">Clear picks</button>')+"</div>";
 const btn=(g,t,sc)=>{const done=g.state==="post",won=done&&(t===g.home?g.hs>g.as:g.as>g.hs),p=GP[g.id]===t;
 return '<button class="t'+(done?(won?" ok":" tbd"):p?" pk":"")+'" data-g="'+g.id+'" data-t="'+t+'"'+(done||D.locked?' aria-disabled="true"':"")+'><span class="n">'+h(nm(t))+(t===g.home?' <span style="font:500 13px Barlow,sans-serif;color:var(--dim)">home</span>':"")+'</span>'+(done?'<span class="sc">'+sc+"</span>":'<span class="s">'+rec(t)+"</span>")+"</button>";};
@@ -261,7 +261,7 @@ const done=[P.Aw0,P.Aw1,P.Aw2,P.Nw0,P.Nw1,P.Nw2].filter(Boolean).length,dd=[P.Ad
 const openN=D.predictor?D.predictor.games.filter((g)=>g.state!=="post").length:0,gpN=Object.keys(GP).length;
 let x='<div class="rounds"'+(D.predictor?' style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"':"")+">"+(D.predictor?'<button class="rd'+(SV?" on":"")+'" data-r="s"><b>Season</b><span>Set the standings</span><span>'+gpN+" of "+openN+" picked</span></button>":"")+R.map((l,i)=>'<button class="rd'+(i===round&&!SV?" on":"")+'" data-r="'+i+'"><b>'+l+"</b><span>"+PTS[i]+" + 40 RUTS</span><span>"+ds[i]+" of "+PER[i]+" picked</span></button>").join("")+"</div>";
 if(SV)x+=seasonHTML();else if(round<3)x+='<div class="confs">'+[["A","AFC"],["N","NFC"]].map(([c,n])=>'<div class="conf"><h2>'+n+"</h2>"+[0,1,2].slice(0,[3,2,1][round]).map((i)=>game(c+"wdc"[round]+i,round)).join("")
-+'<p class="note">'+(round===0?"The "+h(nm(f.seeds[c][1]))+" have the 1 seed and a bye. They host the lowest seed you send through.":round===1?"Calling both teams in a game pays 40 RUTS more.":"Your conference champ is your Super Bowl team.")+" Gray numbers are score estimates from this season. Type your own and the higher score becomes your pick. An exact score pays 50 RUTS, the right score on the wrong team 20."+"</p></div>").join("")+"</div>";
++'<p class="note">'+(round===0?"The "+h(nm(f.seeds[c][1]))+" have the 1 seed and a bye. They host the lowest seed you send through.":round===1?"Calling both teams in a game pays 50 RUTS more.":"Your conference champ is your Super Bowl team.")+" Gray numbers are score estimates from this season. Type your own and the higher score becomes your pick. An exact score pays 50 RUTS, the right score on the wrong team 20."+"</p></div>").join("")+"</div>";
 else x+='<div class="sbw"><div class="note">Super Bowl LXI at SoFi Stadium. Calling each team pays 2 Legendary crates, the champion pays a Mythic crate and the 2026 Crown.</div>'+game("sb",3)
 +'<label class="tb">Tiebreak: total points scored (exact = 100 RUTS)<input id="tb" inputmode="numeric" maxlength="3" value="'+h(TB)+'"'+(D.locked?" disabled":"")+"></label></div>";
 const b=D.brackets.find((y)=>y.n===cur);
