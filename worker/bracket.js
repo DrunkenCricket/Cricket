@@ -39,12 +39,13 @@ export async function fetchField(season) {
       games.push({ id: ev.id, r, kick: Date.parse(ev.date), state: co?.status?.type?.state || "pre", detail: co?.status?.type?.shortDetail || "", teams });
     }
   });
-  // Ready once both conferences have all 7 seeds and every Wild Card game has its real teams.
+  // Open as soon as both conferences have 7 seeds (ESPN projects them all season). The field is final once
+  // every Wild Card game has its real teams; brackets lock at the first of those kickoffs.
   const wc = games.filter((g) => g.r === 0);
-  const full = ["A", "N"].every((c) => [1, 2, 3, 4, 5, 6, 7].every((s) => seeds[c][s]));
-  const ready = full && wc.length === 6 && wc.every((g) => g.teams.length === 2 && g.teams.every((x) => conf[x.t]));
-  const lock = wc.length ? Math.min(...wc.map((g) => g.kick)) : null;
-  return { season, seeds, conf, names, games, ready, lock };
+  const ready = ["A", "N"].every((c) => [1, 2, 3, 4, 5, 6, 7].every((s) => seeds[c][s]));
+  const final = ready && wc.length === 6 && wc.every((g) => g.teams.length === 2 && g.teams.every((x) => conf[x.t]));
+  const lock = final ? Math.min(...wc.map((g) => g.kick)) : null;
+  return { season, seeds, conf, names, games, ready, final, lock };
 }
 
 const seedOf = (f, t) => Number(Object.entries(f.seeds[f.conf[t]] || {}).find(([, v]) => v === t)?.[0] || 99);
@@ -66,15 +67,21 @@ export function matchups(f, P = {}) {
   return out;
 }
 
-/** Keep only picks that are one of the two teams in their slot, filled in round order. */
+/** Re-seat picks on the current field, round by round. A pick follows its team, so a team that moves
+ *  to another seed keeps its pick; a team that drops out of the field loses it (and what depended on it). */
 export function cleanPicks(f, raw = {}) {
   const P = {};
-  for (const r of ["w", "d", "c"]) for (const c of ["A", "N"]) for (let i = 0; i < 3; i++) {
-    const k = c + r + i, m = matchups(f, P)[k];
-    if (m && m[0] && m[1] && m.includes(raw[k])) P[k] = raw[k];
+  for (const r of ["w", "d", "c"]) for (const c of ["A", "N"]) {
+    const want = new Set(Object.entries(raw).filter(([k]) => k[0] === c && k[1] === r).map(([, t]) => t));
+    for (let i = 0; i < 3; i++) {
+      const k = c + r + i, m = matchups(f, P)[k];
+      if (!m || !m[0] || !m[1]) continue;
+      const hit = m.filter((t) => want.has(t));
+      if (hit.length === 1) P[k] = hit[0];
+    }
   }
   const m = matchups(f, P).sb;
-  if (m[0] && m[1] && m.includes(raw.sb)) P.sb = raw.sb;
+  if (raw.sb && m.includes(raw.sb)) P.sb = raw.sb;   // kept while its own conference path holds
   return P;
 }
 
@@ -162,9 +169,10 @@ function draw(){const f=D.field;
 $("chips").innerHTML=(D.brackets.length?D.brackets:[{n:1}]).map((b)=>'<button class="chip'+(b.n===cur?" on":"")+'" data-b="'+b.n+'">Bracket '+b.n+(b.n===1?" - free":"")+"</button>").join("")
 +(!D.locked&&D.brackets.length&&D.brackets.length<D.max?'<button class="chip buy" id="buy">New bracket, '+D.cost+" RUTS</button>":"")+'<span class="cn" style="color:var(--gold);font-weight:700;font-size:18px;padding-left:6px">'+(D.points??"")+" RUTS</span>";
 if(D.error&&!f){$("app").innerHTML='<p class="msg err">'+h(D.error)+"</p>";return;}
-if(!f.ready){$("app").innerHTML='<p class="msg">Brackets open when the playoff field is set after Week 18. Check back then.</p>';$("foot").hidden=true;return;}
+if(!f.ready){$("app").innerHTML='<p class="msg">Brackets open soon. Check back in a bit.</p>';$("foot").hidden=true;return;}
 const done=[P.Aw0,P.Aw1,P.Aw2,P.Nw0,P.Nw1,P.Nw2].filter(Boolean).length,dd=[P.Ad0,P.Ad1,P.Nd0,P.Nd1].filter(Boolean).length,dc=[P.Ac0,P.Nc0].filter(Boolean).length,ds=[done,dd,dc,P.sb?1:0];
-let x='<div class="rounds">'+R.map((l,i)=>'<button class="rd'+(i===round?" on":"")+'" data-r="'+i+'"><b>'+l+"</b><span>"+PTS[i]+" + 40 RUTS</span><span>"+ds[i]+" of "+PER[i]+" picked</span></button>").join("")+"</div>";
+let x=f.final?"":'<p class="note" style="margin-top:20px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card)">These are ESPN\\'s projected seeds. They\\'ll shift until Week 18 ends. Your picks follow their teams to the new seeds, and a pick for a team that misses the playoffs gets cleared, so check back after Jan 10.</p>';
+x+='<div class="rounds">'+R.map((l,i)=>'<button class="rd'+(i===round?" on":"")+'" data-r="'+i+'"><b>'+l+"</b><span>"+PTS[i]+" + 40 RUTS</span><span>"+ds[i]+" of "+PER[i]+" picked</span></button>").join("")+"</div>";
 if(round<3)x+='<div class="confs">'+[["A","AFC"],["N","NFC"]].map(([c,n])=>'<div class="conf"><h2>'+n+"</h2>"+[0,1,2].slice(0,[3,2,1][round]).map((i)=>game(c+"wdc"[round]+i,round)).join("")
 +'<p class="note">'+(round===0?"The "+h(nm(f.seeds[c][1]))+" have the 1 seed and a bye. They host the lowest seed you send through.":round===1?"Calling both teams in a game pays 40 RUTS more.":"Your conference champ is your Super Bowl team.")+"</p></div>").join("")+"</div>";
 else x+='<div class="sbw"><div class="note">Super Bowl LXI at SoFi Stadium. Calling each team pays 2 Legendary crates, the champion pays a Mythic crate and the 2026 Crown.</div>'+game("sb",3)
@@ -175,7 +183,7 @@ if(D.board&&D.board.length)x+='<div class="board"><h2>The herd</h2>'+D.board.map
 if(msg)x+='<p class="note'+(/error|expired|enough|only/i.test(msg)?" err":"")+'">'+h(msg)+"</p>";
 $("app").innerHTML=x;$("foot").hidden=false;
 $("count").textContent=(done+dd+dc+(P.sb?1:0))+" of 13 picked"+(dirty?" - not saved":"");
-$("sub").textContent=D.locked?"Locked. Payouts land as each game goes final.":"Edits are free until the first Wild Card kickoff, "+new Date(f.lock).toLocaleString([], {weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+$("sub").textContent=D.locked?"Locked. Payouts land as each game goes final.":"Edits are free until the first Wild Card kickoff"+(f.lock?", "+new Date(f.lock).toLocaleString([], {weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):" in January");
 $("back").disabled=round===0;const sh=$("share"),sv=D.brackets.find((y)=>y.n===cur);sh.hidden=!sv||!D.me;if(sv&&D.me)sh.href="/bracket/card/"+D.me+"/"+cur;$("next").textContent=round<3?"Next round":D.locked?"Done":"Save bracket";}
 document.addEventListener("click",async(e)=>{const t=e.target.closest("button");if(!t||busy)return;
 if(t.dataset.k){pick(t.dataset.k,t.dataset.t);return;}

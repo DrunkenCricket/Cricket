@@ -936,7 +936,7 @@ export class Game extends DurableObject {
   async bracketView(uid) {
     const f = await this.bracketField(), season = f.season, locked = !!f.lock && Date.now() >= f.lock;
     const rows = this.all("SELECT b.*, u.name FROM brackets b LEFT JOIN users u ON u.id = b.user_id WHERE b.season=?", season);
-    const scored = rows.map((r) => ({ ...r, picks: JSON.parse(r.picks || "{}"), earned: sumAwards(awards(f, JSON.parse(r.picks || "{}"), r.tiebreak)) }));
+    const scored = rows.map((r) => ({ ...r, picks: cleanPicks(f, JSON.parse(r.picks || "{}")), earned: sumAwards(awards(f, cleanPicks(f, JSON.parse(r.picks || "{}")), r.tiebreak)) }));
     const board = locked ? scored.map((r) => ({ name: shown(r.name), n: r.n, ruts: r.earned.ruts })).sort((a, b) => b.ruts - a.ruts).slice(0, 15) : [];
     const mine = scored.filter((r) => r.user_id === uid).sort((a, b) => a.n - b.n).map((r) => ({ n: r.n, picks: r.picks, tiebreak: r.tiebreak, earned: locked ? r.earned : null }));
     const u = uid && this.one("SELECT points FROM users WHERE id=?", uid);
@@ -946,11 +946,11 @@ export class Game extends DurableObject {
   async bracketsPublic() {
     const f = await this.bracketField(), locked = !!f.lock && Date.now() >= f.lock;
     const list = this.all("SELECT b.*, u.name FROM brackets b LEFT JOIN users u ON u.id = b.user_id WHERE b.season=?", f.season).map((r) => {
-      const picks = JSON.parse(r.picks || "{}"), e = locked ? sumAwards(awards(f, picks, r.tiebreak)) : null;
+      const picks = cleanPicks(f, JSON.parse(r.picks || "{}")), e = locked ? sumAwards(awards(f, picks, r.tiebreak)) : null;
       return { uid: r.user_id, name: shown(r.name) || "Ram", n: r.n, picks: Object.keys(picks).length, champ: picks.sb ? f.names[picks.sb] || picks.sb : null,
         ...(locked ? { ruts: e.ruts, crates: e.crates, crown: e.crown } : {}) };
     }).sort((a, b) => locked ? b.ruts - a.ruts || a.name.localeCompare(b.name) : a.name.localeCompare(b.name) || a.n - b.n);
-    return { season: f.season, ready: f.ready, lock: f.lock, locked, list };
+    return { season: f.season, ready: f.ready, final: f.final, lock: f.lock, locked, list };
   }
   /** What a share card needs: one saved bracket (or the real results with uid "results"). */
   async bracketCard(uid, n) {
@@ -958,14 +958,14 @@ export class Game extends DurableObject {
     if (uid === "results") return { f, picks: actualPicks(f), title: "The real bracket", sub: `${f.season} NFL playoffs` };
     const r = this.one("SELECT b.*, u.name FROM brackets b LEFT JOIN users u ON u.id = b.user_id WHERE b.season=? AND b.user_id=? AND b.n=?", f.season, uid, Number(n));
     if (!r) return null;
-    const picks = JSON.parse(r.picks || "{}"), e = sumAwards(awards(f, picks, r.tiebreak));
+    const picks = cleanPicks(f, JSON.parse(r.picks || "{}")), e = sumAwards(awards(f, picks, r.tiebreak));
     return { f, picks, tiebreak: r.tiebreak, title: "Road to SoFi", sub: `${shown(r.name) || "Ram"}'s bracket #${r.n}${e.ruts ? ` - ${e.ruts} RUTS earned` : ""}` };
   }
   /** Save bracket n. Bracket 1 is free; starting each one after it costs BRACKET_COST RUTS. */
   async saveBracket(uid, name, n, picks, tiebreak) {
     const f = await this.bracketField(), season = f.season;
-    if (!f.ready) return { error: "Brackets open when the playoff field is set." };
-    if (Date.now() >= f.lock) return { error: "Brackets are locked. The playoffs have started." };
+    if (!f.ready) return { error: "Brackets aren't open yet." };
+    if (f.lock && Date.now() >= f.lock) return { error: "Brackets are locked. The playoffs have started." };
     n = Math.floor(Number(n));
     const have = this.all("SELECT n FROM brackets WHERE season=? AND user_id=?", season, uid).map((r) => r.n);
     if (!have.includes(n)) {
@@ -989,7 +989,7 @@ export class Game extends DurableObject {
     const f = await this.bracketField(season), finals = f.games.filter((g) => g.state === "post").map((g) => g.id).sort().join(",");
     if (!finals || this.meta(`bracketFinals:${season}`) === finals) return;
     for (const r of this.all("SELECT * FROM brackets WHERE season=?", season))
-      for (const a of awards(f, JSON.parse(r.picks || "{}"), r.tiebreak)) this.grant(`bracket:${season}:${r.user_id}:${r.n}:${a.k}`, r.user_id, a, `Bracket #${r.n}: ${a.why}`);
+      for (const a of awards(f, cleanPicks(f, JSON.parse(r.picks || "{}")), r.tiebreak)) this.grant(`bracket:${season}:${r.user_id}:${r.n}:${a.k}`, r.user_id, a, `Bracket #${r.n}: ${a.why}`);
     this.meta(`bracketFinals:${season}`, finals);
   }
   /** One payout: RUTS through the ledger (pays once per key), then its crates and item. */
