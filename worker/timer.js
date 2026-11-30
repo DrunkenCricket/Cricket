@@ -2,8 +2,10 @@
 // starts the GitHub jobs at the exact minute instead. The GitHub schedules stay on as a
 // backup; the scripts skip anything already done, so a double start is harmless.
 //
-//   Monday 9:00 PM PT    pick'em: log last week's picks, then every 30 minutes until
-//                        2 AM while a started game is still unlogged (MNF running long / OT)
+//   2 PM, 5 PM, 9 PM PT  pick'em: pay out finished games (an hour after the 10 AM, 1 PM and
+//                        5 PM slots end), any day a game kicked off and isn't logged yet.
+//                        After 9 PM, every 30 minutes until 2 AM while one is still unlogged
+//                        (night games running long / OT). Monday 9 PM always runs.
 //   Tuesday 6:00 AM PT   pick'em: scorecard, then the new week a minute later
 //   Kickoff - 60 min     game day lineup
 
@@ -67,8 +69,8 @@ export async function runTimer(now, env) {
   const pt = pacific(now);
   if (pt.minute === 0 && ((pt.weekday === "Mon" && pt.hour === 21) || (pt.weekday === "Tue" && pt.hour === 6))) {
     await dispatch(env, "pickem.yml");
-  } else if (pt.minute % 30 === 0 && ((pt.weekday === "Mon" && pt.hour >= 21) || (pt.weekday === "Tue" && pt.hour < 2))) {
-    // a game wasn't final at the last run: check again (the script skips games already logged)
+  } else if ((pt.minute === 0 && (pt.hour === 14 || pt.hour === 17 || pt.hour === 21)) || (pt.minute % 30 === 0 && (pt.hour >= 21 || pt.hour < 2))) {
+    // pay out games that have finished (the script skips anything already logged or not final yet)
     if (await picksPending(now)) await dispatch(env, "pickem.yml");
   }
   // Ram game: award pick points and settle prop bets (every 2 minutes).
