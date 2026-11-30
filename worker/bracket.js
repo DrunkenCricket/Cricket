@@ -241,7 +241,7 @@ if(r.error){msg=r.error;$("ovmsg").textContent=r.error;draw();return false;}D=r;
 document.addEventListener("click",async(e)=>{const t=e.target.closest("button");if(!t||busy)return;
 if(t.dataset.k){pick(t.dataset.k,t.dataset.t);return;}
 if(t.id==="see"){busy=true;t.textContent="Loading...";const r=await api({op:"preview",n:cur,picks:P,games:GP,tiebreak:TB===""?null:Number(TB)});busy=false;t.textContent="See bracket";
-if(r.svg){$("ovsvg").innerHTML=r.svg;$("ovmsg").textContent=dirty?"Not submitted yet.":"Submitted.";$("ov").hidden=false;}else{msg=r.error||"Couldn\\'t draw the bracket.";draw();}return;}
+if(r.svg){$("ovsvg").innerHTML=r.svg;$("ovmsg").textContent=dirty||!D.brackets.some((y)=>y.n===cur)?"Not submitted yet.":"Submitted.";$("ov").hidden=false;}else{msg=r.error||"Couldn\\'t draw the bracket.";draw();}return;}
 if(t.id==="ovclose"){$("ov").hidden=true;return;}
 if(t.id==="submit"||t.id==="ovsubmit"){await submit();return;}
 if(t.dataset.r){if(t.dataset.r==="s")SV=true;else{SV=false;round=+t.dataset.r;}msg="";draw();return;}
