@@ -11,8 +11,8 @@ import grading
 import pickem
 
 ROLES = {
-    "winner": {"name": "Weekly Winner", "color": 0xFFC82C, "icon": "champ_crown.png"},
-    "streak": {"name": "Winning Streak", "color": 0x7FE7FF, "icon": "champ_star.png"},
+    "winner": {"name": "Weekly Winner", "color": 0xFFC82C, "color2": 0xFF7A1A, "icon": "champ_crown.png"},
+    "streak": {"name": "Winning Streak", "color": 0x7FE7FF, "color2": 0x1F55D6, "icon": "champ_star.png"},
 }
 STATE = os.path.join(grading.ROOT, "state", "champ.json")
 
@@ -46,13 +46,16 @@ def _role(guild, key, existing, saved_id):
         if r["id"] == saved_id or r["name"] == spec["name"]:
             return r["id"]
     body = {"name": spec["name"], "color": spec["color"], "hoist": True, "mentionable": False}
-    try:
-        with open(os.path.join(grading.ROOT, "assets", spec["icon"]), "rb") as f:
-            icon = "data:image/png;base64," + base64.b64encode(f.read()).decode()
-        return pickem.bot_call("POST", f"/guilds/{guild}/roles", dict(body, icon=icon))["id"]
-    except pickem.BotError as e:  # server without role icons: make it without one
-        print(f"Role icon refused ({e}); creating {spec['name']} without it.")
-        return pickem.bot_call("POST", f"/guilds/{guild}/roles", body)["id"]
+    with open(os.path.join(grading.ROOT, "assets", spec["icon"]), "rb") as f:
+        icon = "data:image/png;base64," + base64.b64encode(f.read()).decode()
+    gradient = {"colors": {"primary_color": spec["color"], "secondary_color": spec["color2"]}}
+    # Best first: gradient + icon (Enhanced Role Styles + Level 2), then icon only, then plain.
+    for extra in (dict(gradient, icon=icon), {"icon": icon}, {}):
+        try:
+            return pickem.bot_call("POST", f"/guilds/{guild}/roles", dict(body, **extra))["id"]
+        except pickem.BotError as e:
+            print(f"Creating {spec['name']} with {sorted(extra) or 'nothing extra'} refused ({e}); trying simpler.")
+    raise pickem.BotError(400, f"could not create {spec['name']}")
 
 
 def _move(guild, role, before, after):
