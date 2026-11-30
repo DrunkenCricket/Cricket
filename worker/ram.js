@@ -9,6 +9,7 @@ const OUT = "#15172b";
 const S = `stroke="${OUT}" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"`;
 const S6 = `stroke="${OUT}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"`;
 const mirror = (inner) => `<g transform="translate(512,0) scale(-1,1)">${inner}</g>`;
+const sparkle = (x, y, r = 7, c = "#fff") => `<path d="M ${x} ${y - r} L ${x + r * 0.28} ${y - r * 0.28} L ${x + r} ${y} L ${x + r * 0.28} ${y + r * 0.28} L ${x} ${y + r} L ${x - r * 0.28} ${y + r * 0.28} L ${x - r} ${y} L ${x - r * 0.28} ${y - r * 0.28} Z" fill="${c}"/>`;
 const BLUE = "#003594", GOLD = "#ffa300", ROYAL = "#1f55d6";
 
 /** Slogan text as outlines (no fonts needed). */
@@ -160,6 +161,11 @@ for (const shape of Object.keys(HORN_PATHS)) {
     item(`horns_${shape}_sharp${fk === "natural" ? "" : "_" + fk}`, `${fname ? fname + " " : ""}Sharp ${SHARP_NAMES[shape]} Horns`, "horns", rarity, { shape, color, ridge, point: true, path: SHARP_PATHS[shape] });
   }
 }
+// Mythic: ice-white sharpened curls with sparkles (custom art, built from the regular horn layer).
+item("horns_diamond", "Diamond Horns", "horns", "mythic", { get art() {
+  const bits = [[62, 160, 9], [44, 236, 7], [132, 112, 6], [96, 300, 8]].map(([x, y, r]) => sparkle(x, y, r)).join("");
+  return hornLayer({ shape: "curl", path: SHARP_PATHS.curl, point: true, color: "#e9f8ff", ridge: "#6fd3ff" }) + bits + mirror(bits);
+} });
 function hornTip(d, w, grow) {
   const n = d.match(/-?[\d.]+/g).map(Number), [x2, y2, x, y] = n.slice(-4);
   const L = Math.hypot(x - x2, y - y2) || 1, ux = (x - x2) / L, uy = (y - y2) / L, px = -uy, py = ux;
@@ -252,6 +258,11 @@ const HEADS = [
   ["headset", "Coach Headset", "epic", `<path d="M 176 210 C 176 100, 336 100, 336 210" fill="none" stroke="#222" stroke-width="12"/><rect x="160" y="196" width="28" height="44" rx="10" fill="#222" ${S6}/><rect x="324" y="196" width="28" height="44" rx="10" fill="#222" ${S6}/><path d="M 174 236 C 180 300, 220 330, 240 330" stroke="#222" stroke-width="6" fill="none"/><circle cx="244" cy="330" r="8" fill="#222"/>`],
 ];
 for (const [k, n, r, svg] of HEADS) item(`head_${k}`, n, "head", r, { svg });
+// Mythic: a glowing gold halo floating over the horns.
+item("head_halo", "GOAT Halo", "head", "mythic", { svg:
+  `<ellipse cx="256" cy="84" rx="86" ry="20" fill="none" stroke="#ffe27a" stroke-width="26" opacity=".25"/>` +
+  `<ellipse cx="256" cy="84" rx="78" ry="17" fill="none" stroke="${OUT}" stroke-width="17"/><ellipse cx="256" cy="84" rx="78" ry="17" fill="none" stroke="#ffc82c" stroke-width="9"/>` +
+  `<path d="M 196 76 q 30 -10 60 -10" stroke="#fff7c2" stroke-width="4" fill="none" stroke-linecap="round"/>` + sparkle(338, 62, 9, "#fff7c2") + sparkle(170, 104, 6, "#fff7c2") });
 // Prize only (never in crates): calling the Super Bowl champion in the playoff bracket.
 item("head_crown_2026", "2026 Crown", "head", "mythic", { exclusive: true, svg:
   `<path d="M 192 160 L 180 92 L 222 126 L 256 74 L 290 126 L 332 92 L 320 160 Z" fill="${GOLD}" ${S}/>` +
@@ -285,6 +296,9 @@ const MOUTHS = [
   ["grill_gold", "Gold Grill", "epic", grillArt("#ffc82c")], ["grill_silver", "Silver Grill", "rare", grillArt("#cfd6e0")],
   ["grill_diamond", "Diamond Grill", "legendary", grillArt("#bfefff") + `<path d="M 244 348 l 4 -4 l 4 4 M 266 346 l 4 -4 l 4 4" stroke="#fff" stroke-width="2"/>`],
   ["grill_rainbow", "Rainbow Grill", "legendary", grillArt("url(#fp_rainbow)"), FLEECE_PATTERNS[7][3]],
+  ["fangs", "Gold Fang Grill", "mythic", grillArt("#ffc82c") +
+    `<path d="M 238 350 L 243 368 L 248 352 Z M 268 349 L 273 367 L 278 348 Z" fill="#e9f8ff" stroke="${OUT}" stroke-width="3" stroke-linejoin="round"/>` +
+    `<path d="M 250 344 l 4 -4 l 4 4 l -4 4 Z M 262 342 l 4 -4 l 4 4 l -4 4 Z" fill="#bfefff" stroke="${OUT}" stroke-width="2"/>` + sparkle(292, 334, 7, "#fff7c2")],
   ["paci_blue", "Blue Pacifier", "common", `<circle cx="256" cy="344" r="22" fill="#7fd0ff" ${S}/><circle cx="256" cy="344" r="9" fill="#fff"/><path d="M 236 362 q 20 26 40 0" fill="none" stroke="#2563eb" stroke-width="8" stroke-linecap="round"/>`],
   ["paci_pink", "Pink Pacifier", "common", `<circle cx="256" cy="344" r="22" fill="#ffb3d9" ${S}/><circle cx="256" cy="344" r="9" fill="#fff"/><path d="M 236 362 q 20 26 40 0" fill="none" stroke="#ff2fa0" stroke-width="8" stroke-linecap="round"/>`],
   ["guard_blue", "Blue Mouthguard", "common", `<path d="M 232 340 Q 258 360 284 336 L 282 348 Q 258 364 234 350 Z" fill="#3b82f6" stroke="${OUT}" stroke-width="5"/>`],
@@ -462,6 +476,9 @@ const TATTOOS = [
   ["la", "LA Script", "rare", (b) => txt("LA", b.bicepL[0], b.bicepL[1] + 8, 22, "#1f2a5a")],
   ["horns_back", "Horn Shoulder Ink", "epic", (b) => b.shoulders.map(([x, y], i) => `<path d="M ${x} ${y + 30} c ${i ? 10 : -10} -14, ${i ? 24 : -24} -10, ${i ? 20 : -20} 4" stroke="#1f2a5a" stroke-width="6" fill="none"/>`).join("")],
   ["money_ink", "Dollar Sign", "common", (b) => txt("$", b.bicepR[0], b.bicepR[1] + 10, 28, "#1a7a3a")],
+  ["gold_sleeves", "Golden Sleeves", "mythic", (b) => [b.armL, b.armR].map((d) => `<path d="${d}" stroke="#ffc82c" stroke-width="${b.arm + 4}" fill="none" stroke-linecap="round" opacity=".22"/>` +
+    `<path d="${d}" stroke="#ffc82c" stroke-width="${b.arm - 8}" fill="none" stroke-dasharray="3 9" stroke-linecap="round"/>` +
+    `<path d="${d}" stroke="#fff7c2" stroke-width="2.5" fill="none" stroke-dasharray="14 10" opacity=".9"/>`).join("") + RAM_ICON(b.chest[0], b.chest[1] - 10, 0.5, "#ffc82c")],
   ["full_sleeve", "Full Sleeve", "legendary", (b) => `<path d="${b.armR}" stroke="#1f2a5a" stroke-width="${b.arm - 6}" fill="none" stroke-dasharray="6 6" stroke-linecap="round" opacity=".55"/>`],
 ];
 for (const [k, n, r, fn] of TATTOOS) item(`tattoo_${k}`, n, "tattoo", r, { fn });
@@ -474,6 +491,7 @@ const MARKS = [
   ["bandaid", "Nose Band-Aid", "common", () => `<rect x="234" y="292" width="44" height="16" rx="6" fill="#f2c79a" ${S6}/>`, true],
   ["blackeye", "Black Eye", "common", () => `<ellipse cx="222" cy="256" rx="30" ry="30" fill="#5b3a7a" opacity=".45"/>`, true],
   ["bandage_horn", "Taped Horn", "rare", () => `<path d="M 80 180 l 24 -10 M 84 196 l 24 -10" stroke="#fff" stroke-width="10"/>`, true],
+  ["gatorade", "Gatorade Bath", "mythic", () => "", true],
   ["paint_split", "Blue & Gold Face Paint", "rare", () => `<path d="M 256 140 L 256 380 L 182 300 L 176 204 Z" fill="${BLUE}" opacity=".55"/><path d="M 256 140 L 256 380 L 330 300 L 336 204 Z" fill="${GOLD}" opacity=".55"/>`, true],
   ["paint_stripes", "War Paint", "common", () => `<path d="M 196 280 l 40 -6 M 196 296 l 40 -6 M 316 280 l -40 -6 M 316 296 l -40 -6" stroke="${GOLD}" stroke-width="7" stroke-linecap="round"/>`, true],
   ["glitter", "Glitter Cheeks", "rare", () => [[206, 292], [306, 292], [214, 304], [298, 304]].map(([x, y]) => `<path d="M ${x} ${y - 6} l 2 6 l 6 2 l -6 2 l -2 6 l -2 -6 l -6 -2 l 6 -2 Z" fill="#fff6c2"/>`).join(""), true],
@@ -483,6 +501,11 @@ const MARKS = [
   ["mud", "Mud Splatter", "common", (b) => `<circle cx="${b.chest[0] - 30}" cy="${b.chest[1] + 30}" r="12" fill="#6b4423" opacity=".7"/><circle cx="${b.chest[0] + 34}" cy="${b.chest[1] + 10}" r="8" fill="#6b4423" opacity=".7"/>`],
 ];
 for (const [k, n, r, fn, face] of MARKS) item(`marks_${k}`, n, "marks", r, { fn, face: !!face });
+// Gatorade has to land on top of everything on the head (fleece tuft, horns, hat), so it draws last there.
+ITEMS.marks_gatorade.over = `<g opacity=".8" fill="#ff8a1a"><path d="M 170 176 C 176 116, 336 116, 342 176 C 330 196, 182 196, 170 176 Z"/>` +
+  [[186, 244, 11], [222, 214, 9], [258, 276, 12], [296, 226, 9], [328, 258, 10]].map(([x, y, w]) => `<path d="M ${x - w} 180 L ${x - w} ${y} A ${w} ${w} 0 0 0 ${x + w} ${y} L ${x + w} 180 Z"/>`).join("") + `</g>` +
+  [[200, 300, 5], [318, 306, 4], [262, 318, 4], [176, 286, 3]].map(([x, y, r]) => `<path d="M ${x} ${y - r * 1.8} q ${r} ${r * 1.6} 0 ${r * 2.6} q ${-r} ${-r} 0 ${-r * 2.6} Z" fill="#ffa64d"/>`).join("") +
+  `<path d="M 196 150 q 40 -22 90 -16" stroke="#ffe0b8" stroke-width="6" fill="none" stroke-linecap="round" opacity=".8"/><path d="M 252 200 l 0 52" stroke="#ffe0b8" stroke-width="4" stroke-linecap="round" opacity=".6"/>`;
 
 // ---------- BACKGROUNDS (~30) ----------
 const stars = (n, c = "#fff") => Array.from({ length: n }, (_, i) => `<circle cx="${(i * 97) % 500 + 6}" cy="${(i * 53) % 320 + 8}" r="${(i % 3) + 1.5}" fill="${c}" opacity="${0.4 + (i % 4) * 0.15}"/>`).join("");
@@ -533,6 +556,9 @@ const NOSES = [
   ["ring_diamond", "Diamond Nose Ring", "epic", ring("#e6f0ff", 11, 5, `<path d="M 256 ${314 + 22} l 6 -6 l -6 -6 l -6 6 Z" fill="#bfefff" stroke="${OUT}" stroke-width="3"/>`)],
   ["bull", "Big Bull Ring", "legendary", ring("#ffc82c", 19, 7)],
   ["stud_l", "Nose Stud", "common", `<circle cx="226" cy="306" r="4.5" fill="#cfd6e0" stroke="${OUT}" stroke-width="2.5"/>`],
+  ["lombardi", "Lombardi Ring", "mythic", ring("#ffc82c", 19, 7) +
+    `<g transform="translate(256 ${314 + 26})"><path d="M -4 0 L 4 0 L 3 14 L 8 18 L -8 18 L -3 14 Z" fill="#ffc82c" stroke="${OUT}" stroke-width="2.5"/>` +
+    `<ellipse cx="0" cy="-5" rx="9" ry="6" fill="#d9d9df" stroke="${OUT}" stroke-width="2.5" transform="rotate(-25)"/><path d="M -4 -6 l 8 2" stroke="${OUT}" stroke-width="1.5"/></g>` + sparkle(280, 352, 6, "#fff7c2")],
   ["stud_gold", "Gold Nose Studs", "rare", `<circle cx="226" cy="306" r="4.5" fill="#ffc82c" stroke="${OUT}" stroke-width="2.5"/><circle cx="286" cy="306" r="4.5" fill="#ffc82c" stroke="${OUT}" stroke-width="2.5"/>`],
 ];
 for (const [k, n, r, svg] of NOSES) item(`nose_${k}`, n, "nose", r, { svg });
@@ -547,6 +573,10 @@ const ARMS = [
     <path d="M 14 -34 L 22 -28 L 14 -27 Z" fill="#2b2b33"/></g></g>`],
   ["floaties_orange", "Classic Arm Floaties", "rare", (w) => `<ellipse rx="${w / 2 + 13}" ry="12" fill="#ff9a3c" stroke="${OUT}" stroke-width="5"/><ellipse rx="${w / 2 - 1}" ry="5" fill="#d8731f"/>`],
   ["bands_gold", "Gold Armbands", "rare", band("#ffc82c")],
+  ["lightning", "Lightning Bracers", "mythic", (w, side) => band("#ffc82c", 20)(w) +
+    `<path d="M 3 -9 L -4 1 L 1 1 L -3 9 L 6 -2 L 1 -2 L 5 -9 Z" fill="#fff7c2" stroke="${OUT}" stroke-width="2" stroke-linejoin="round"/>` +
+    `<path d="M ${side * (w / 2 + 6)} -6 l ${side * 9} -5 l ${side * -3} 6 l ${side * 10} -3" stroke="#7fe7ff" stroke-width="3" fill="none" stroke-linecap="round"/>` +
+    `<path d="M ${-side * (w / 2 + 6)} 6 l ${-side * 8} 5 l ${side * 3} -5 l ${-side * 9} 4" stroke="#7fe7ff" stroke-width="3" fill="none" stroke-linecap="round"/>`],
   ["bands_blue", "Blue Armbands", "common", band("#1f55d6")],
   ["captain", "Captain's Armband", "epic", (w) => band("#ffc82c", 16)(w) + `<path d="M 4 -4.5 A 5.5 5.5 0 1 0 4 4.5" stroke="${OUT}" stroke-width="3" fill="none" stroke-linecap="round"/>`],
 ];
@@ -561,8 +591,46 @@ const POSE_LIST = [
   ["fist", "Fist Pump", "rare", 0, -150, 10], ["flex", "Flex", "rare", 95, -95, 4], ["point", "We're #1", "rare", 0, -160, 3],
   ["td", "Touchdown", "rare", 158, -158, 3], ["roof", "Raise the Roof", "epic", 140, -140, 14], ["hype", "Hype Arms", "epic", 120, -120, 26],
   ["victory", "Victory V", "legendary", 130, -130, 5],
+  ["lombardi", "Lombardi Lift", "mythic", 150, -150, 4],
 ];
 for (const [k, n, r, L, R, sw] of POSE_LIST) { POSES[k] = { L, R, s: sw }; item(`pose_${k}`, n, "pose", r); }
+// The Mythic pose brings its own spotlight, drawn between the background and the ram.
+ITEMS.pose_lombardi.aura = `<defs><radialGradient id="pz_lift"><stop offset="0" stop-color="#ffe27a" stop-opacity=".75"/><stop offset=".6" stop-color="#ffc82c" stop-opacity=".25"/><stop offset="1" stop-color="#ffc82c" stop-opacity="0"/></radialGradient></defs>` +
+  `<path d="M 196 0 L 316 0 L 470 512 L 42 512 Z" fill="#fff7c2" opacity=".12"/><circle cx="256" cy="250" r="230" fill="url(#pz_lift)"/>` +
+  [[70, 90], [440, 120], [110, 420], [410, 400], [256, 40]].map(([x, y]) => sparkle(x, y, 10, "#fff7c2")).join("");
+
+// ---------- AURAS: things radiating around the ram. back = behind the ram, front = over it ----------
+const ringAt = (n, rx = 222, ry = 214, phase = 0, cx = 256, cy = 268) => Array.from({ length: n }, (_, i) => {
+  const a = phase + (i / n) * Math.PI * 2; return [Math.round(cx + Math.cos(a) * rx), Math.round(cy + Math.sin(a) * ry), i];
+});
+const puff = (x, y, k, c, o = 0.55) => `<g fill="${c}" opacity="${o}"><circle cx="${x}" cy="${y}" r="${14 * k}"/><circle cx="${x + 14 * k}" cy="${y - 8 * k}" r="${12 * k}"/><circle cx="${x + 26 * k}" cy="${y + 2 * k}" r="${11 * k}"/><circle cx="${x + 10 * k}" cy="${y + 9 * k}" r="${11 * k}"/></g>`;
+const heart = (x, y, k, c) => `<path d="M ${x} ${y + 9 * k} C ${x - 14 * k} ${y}, ${x - 8 * k} ${y - 11 * k}, ${x} ${y - 3.5 * k} C ${x + 8 * k} ${y - 11 * k}, ${x + 14 * k} ${y}, ${x} ${y + 9 * k} Z" fill="${c}" stroke="${OUT}" stroke-width="2.5"/>`;
+const star5 = (x, y, r, c) => `<path d="${Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; return `${i ? "L" : "M"} ${(x + Math.cos(a) * rr).toFixed(1)} ${(y + Math.sin(a) * rr).toFixed(1)}`; }).join(" ")} Z" fill="${c}" stroke="${OUT}" stroke-width="2.5" stroke-linejoin="round"/>`;
+const note = (x, y, k, c) => `<g transform="translate(${x} ${y}) scale(${k})" fill="${c}" stroke="${OUT}" stroke-width="2"><ellipse cx="0" cy="0" rx="7" ry="5" transform="rotate(-20)"/><path d="M 6 -2 L 6 -28 L 18 -22 L 18 -16 L 8 -21 L 8 -2 Z"/></g>`;
+const bill = (x, y, rot) => `<g transform="translate(${x} ${y}) rotate(${rot})"><rect x="-20" y="-10" width="40" height="20" rx="3" fill="#5ee08f" stroke="${OUT}" stroke-width="2.5"/><circle r="6" fill="#2f9e5b"/><text y="4" text-anchor="middle" font-family="system-ui" font-weight="900" font-size="10" fill="#eafff1">$</text></g>`;
+const flake = (x, y, r) => `<g stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity=".9">${[0, 60, 120].map((a) => `<path d="M ${x} ${y - r} L ${x} ${y + r}" transform="rotate(${a} ${x} ${y})"/>`).join("")}</g>`;
+const ember = (x, y, k) => `<path d="M ${x} ${y - 14 * k} C ${x + 9 * k} ${y - 2 * k}, ${x + 7 * k} ${y + 8 * k}, ${x} ${y + 8 * k} C ${x - 7 * k} ${y + 8 * k}, ${x - 9 * k} ${y - 2 * k}, ${x} ${y - 14 * k} Z" fill="#ff6a1a"/><circle cx="${x}" cy="${y + 2 * k}" r="${3.5 * k}" fill="#ffe14d"/>`;
+const bolt = (x, y, k, c) => `<path d="M ${x + 4 * k} ${y - 18 * k} L ${x - 6 * k} ${y + 2 * k} L ${x + 1 * k} ${y + 2 * k} L ${x - 4 * k} ${y + 18 * k} L ${x + 8 * k} ${y - 4 * k} L ${x + 1 * k} ${y - 4 * k} Z" fill="${c}" stroke="${OUT}" stroke-width="2.5" stroke-linejoin="round"/>`;
+const fly = (x, y) => `<ellipse cx="${x - 4}" cy="${y - 5}" rx="5" ry="3" fill="#dfe9f2" opacity=".85"/><ellipse cx="${x + 4}" cy="${y - 5}" rx="5" ry="3" fill="#dfe9f2" opacity=".85"/><circle cx="${x}" cy="${y}" r="3.5" fill="#1d1d24"/>`;
+const AURAS = [
+  ["dust", "Dust Cloud", "common", { back: ringAt(10, 214, 200, 0.3).map(([x, y, i]) => puff(x - 14, y, 1 + (i % 3) * 0.25, i % 2 ? "#b08a5a" : "#cfae7e", 0.5)).join(""),
+    front: [[150, 468], [300, 476], [214, 486]].map(([x, y]) => puff(x, y, 1.2, "#cfae7e", 0.6)).join("") }],
+  ["stinky", "Stinky", "common", { back: [[70, 340], [104, 300], [408, 300], [442, 340], [90, 420], [424, 420]].map(([x, y]) => `<path d="M ${x} ${y} q 14 -18 0 -36 q -14 -18 0 -36" stroke="#9bb36a" stroke-width="7" fill="none" stroke-linecap="round" opacity=".75"/>`).join(""),
+    front: [[96, 170], [420, 200], [392, 92], [66, 250], [450, 270]].map(([x, y]) => `<g transform="translate(${x} ${y}) scale(1.8) translate(${-x} ${-y})">${fly(x, y)}</g>`).join("") }],
+  ["toots", "Toots", "rare", { back: [[70, 420, 1.6], [26, 380, 1.1], [110, 466, 1.2], [40, 470, 0.9]].map(([x, y, k]) => puff(x, y, k, "#9ccf4f", 0.6)).join(""),
+    front: `<text x="96" y="372" font-family="system-ui,sans-serif" font-weight="900" font-style="italic" font-size="26" fill="#6b9e2a" stroke="${OUT}" stroke-width="1.5" transform="rotate(-14 96 372)">toot!</text>` + puff(392, 456, 0.8, "#9ccf4f", 0.5) }],
+  ["hearts", "Love Struck", "rare", { back: "", front: ringAt(9, 224, 208, -0.4).map(([x, y, i]) => heart(x, y, 1 + (i % 3) * 0.35, i % 2 ? "#ff5e8f" : "#ff9ccf")).join("") }],
+  ["notes", "Music Notes", "rare", { back: "", front: ringAt(7, 226, 206, -0.2).map(([x, y, i]) => note(x, y, 1 + (i % 2) * 0.3, i % 3 ? "#7fd0ff" : "#ffc82c")).join("") }],
+  ["stars", "Starstruck", "epic", { back: ringAt(8, 230, 210, 0.2).map(([x, y, i]) => sparkle(x, y, 6, "#fff7c2")).join(""), front: ringAt(8, 222, 206, -0.2).map(([x, y, i]) => star5(x, y, 13 + (i % 2) * 5, "#ffc82c")).join("") }],
+  ["money", "Make It Rain", "epic", { back: "", front: ringAt(10, 228, 214, 0.1).map(([x, y, i]) => bill(x, y, (i * 37) % 70 - 35)).join("") }],
+  ["frosty", "Frosty", "epic", { back: `<circle cx="256" cy="262" r="236" fill="#bfe6ff" opacity=".14"/>`, front: ringAt(12, 226, 214, 0).map(([x, y, i]) => flake(x, y, 8 + (i % 3) * 3)).join("") }],
+  ["embers", "Embers", "legendary", { back: ringAt(8, 236, 222, 0.5).map(([x, y]) => ember(x, y, 0.7)).join(""), front: ringAt(12, 224, 212, 0.3).map(([x, y, i]) => ember(x, y - (i % 3) * 8, 0.9 + (i % 3) * 0.25)).join("") }],
+  ["charged", "Charged Up", "legendary", { back: `<circle cx="256" cy="262" r="234" fill="none" stroke="#7fe7ff" stroke-width="3" stroke-dasharray="4 16" opacity=".6"/>`, front: ringAt(8, 226, 212, 0.15).map(([x, y, i]) => bolt(x, y, 1 + (i % 2) * 0.3, i % 2 ? "#ffd400" : "#7fe7ff")).join("") }],
+  ["supernova", "Supernova", "mythic", { back: `<g opacity=".32">${Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2, c = ["#ff5ec4", "#ffd84a", "#6bff9a", "#4ad8ff", "#a66bff"][i % 5];
+      return `<path d="M 256 262 L ${(256 + Math.cos(a - 0.05) * 380).toFixed(1)} ${(262 + Math.sin(a - 0.05) * 380).toFixed(1)} L ${(256 + Math.cos(a + 0.05) * 380).toFixed(1)} ${(262 + Math.sin(a + 0.05) * 380).toFixed(1)} Z" fill="${c}"/>`; }).join("")}</g><circle cx="256" cy="262" r="200" fill="#fff7c2" opacity=".18"/>`,
+    front: ringAt(10, 226, 214, 0).map(([x, y, i]) => sparkle(x, y, 8 + (i % 3) * 4, ["#ff9ce4", "#fff7c2", "#a8ffcb", "#a8ecff", "#d4b8ff"][i % 5])).join("") }],
+];
+for (const [k, n, r, art] of AURAS) item(`aura_${k}`, n, "aura", r, art);
 
 // ---------- FINISHES (whole-ram art styles) ----------
 export const FINISHES = { flat: "Flat", bold: "Bold Cartoon", street: "Street", sticker: "Sticker", holo: "Holo Sticker", uncanny: "Uncanny" };
@@ -580,8 +648,8 @@ addHoliday({ item, txt, TEXT, OUT, S, S6, mirror, shirt: (dk, dname, rarity, d) 
 
 for (const id of Object.values(DEFAULT_LOOK)) ITEMS[id].starter = true;
 
-export const SLOTS = ["base", "pose", "bg","fleece", "horns", "shirt", "head", "eyes", "nose", "mouth", "neck", "arms", "hand", "feet", "gear", "tattoo", "marks", "finish"];
-export const SLOT_NAMES = { base: "Base", pose: "Pose", bg: "Background", fleece: "Fleece", horns: "Horns", shirt: "Shirt", head: "Head", eyes: "Eyes", nose: "Nose", mouth: "Mouth",
+export const SLOTS = ["base", "pose", "bg", "aura", "fleece", "horns", "shirt", "head", "eyes", "nose", "mouth", "neck", "arms", "hand", "feet", "gear", "tattoo", "marks", "finish"];
+export const SLOT_NAMES = { base: "Base", pose: "Pose", bg: "Background", aura: "Aura", fleece: "Fleece", horns: "Horns", shirt: "Shirt", head: "Head", eyes: "Eyes", nose: "Nose", mouth: "Mouth",
   neck: "Neck", arms: "Arms", hand: "Hand", feet: "Feet", gear: "Gear", tattoo: "Tattoo", marks: "Marks", finish: "Finish" };
 
 // ---------- render ----------
@@ -725,6 +793,7 @@ export function renderRam(look = {}, size = 512, t = null) {
     ${hornLayer(I("horns") || ITEMS.horns_curl)}
     ${TUFT.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r + 5}" fill="${OUT}"/>`).join("")}${TUFT.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fleece}"/>`).join("")}
     ${I("head")?.svg || ""}
+    ${marks?.over || ""}
   </g>`;
 
   // gloves and sweatbands ride on the hands, so they move with the arms
@@ -784,16 +853,19 @@ export function renderRam(look = {}, size = 512, t = null) {
       <feColorMatrix values="0 0 0 0 .35  0 0 0 0 .27  0 0 0 0 .18  0 0 0 .45 0"/><feComposite in2="SourceGraphic" operator="in"/><feBlend in="SourceGraphic" mode="multiply"/></filter>`;
     body2 = `<g filter="url(#fur)">${body2.replace(new RegExp(`stroke="${OUT}" stroke-width="(9|6)"`, "g"), 'stroke="#5a4030" stroke-width="2"')}</g>`;
   }
+  const aura = (art) => art ? (css ? `<g class="a-aura">${art}</g>` : art) : "";
   const anim = css ? `<style>
     .a-bob{animation:rb ${LOOP_MS / 2}ms ease-in-out infinite}
     .a-head{transform-box:view-box;animation:rt ${LOOP_MS}ms ease-in-out infinite}
     .a-armR,.a-armL{transform-box:view-box;animation:sw ${LOOP_MS / 2}ms ease-in-out infinite}
     .a-blink{opacity:0;animation:bl ${LOOP_MS}ms steps(1) infinite}
+    .a-aura{transform-box:view-box;transform-origin:256px 262px;animation:au ${LOOP_MS / 2}ms ease-in-out infinite}
+    @keyframes au{0%,100%{transform:scale(.97);opacity:.85}50%{transform:scale(1.03);opacity:1}}
     @keyframes rb{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
     @keyframes rt{0%,50%,100%{transform:rotate(0)}25%{transform:rotate(5deg)}75%{transform:rotate(-5deg)}}
     @keyframes sw{0%,50%,100%{transform:rotate(var(--b))}25%{transform:rotate(calc(var(--b) - var(--s)))}75%{transform:rotate(calc(var(--b) + var(--s)))}}
     @keyframes bl{0%{opacity:0}72%{opacity:1}78%{opacity:0}}</style>` : "";
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 512 512">${anim}<defs>${[...defs].join("")}${filters}</defs>${bg}${body2}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 512 512">${anim}<defs>${[...defs].join("")}${filters}</defs>${bg}${I("pose")?.aura || ""}${aura(I("aura")?.back)}${body2}${aura(I("aura")?.front)}</svg>`;
 }
 
 export function slotCounts() {
