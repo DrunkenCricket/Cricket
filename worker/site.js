@@ -353,6 +353,7 @@ export async function handleSite(request, env, ctx) {
     try { return json(body.op === "save" ? await g.saveBracket(uid, null, body.n, body.picks, body.tiebreak) : await g.bracketView(uid), 0); }
     catch (e) { return json({ error: String(e.message || e) }, 0); }
   }
+  if (pathname === "/api/brackets" && env.GAME) return json(await env.GAME.get(env.GAME.idFromName("main")).bracketsPublic(), 60);
   if (pathname === "/api/payouts" && env.GAME) return json(await env.GAME.get(env.GAME.idFromName("main")).payouts(), 0);
   if (pathname === "/api/bingo/why" && env.GAME) {   // what the Rams card's squares see in the live feed (for checking marks)
     const g = env.GAME.get(env.GAME.idFromName("main")), bg = await g.bingoGame();
@@ -447,7 +448,7 @@ const TOPBAR_CSS = `.tb{background:linear-gradient(135deg,#003594,#001a4d);paddi
 .tb nav a{white-space:nowrap;flex:0 0 auto;color:#c9d3ea;font-weight:600;padding:10px 16px;text-decoration:none;border-radius:10px 10px 0 0}.tb nav a:hover{color:#ffa300}
 .tb nav a.on{background:var(--bg);color:#ffa300}@media (max-width:560px){.tb .t{font-size:22px}.tb nav{gap:0}.tb nav a{padding:10px 9px;font-size:14px}.tb .lg{display:none}}`;
 const TOPBAR = (on) => `<header class="tb"><div class="w"><div class="t">RAMS <span>PICK'EM</span></div><nav>`
-  + [["/#herd", "Herd"], ["/locker", 'Locker<span class="lg"> Room</span>'], ["/#week", "Pick'em"], ["/#bingo", "Bingo"], ["/#bets", 'Bets<span class="lg"> &amp; Fights</span>']]
+  + [["/#herd", "Herd"], ["/locker", 'Locker<span class="lg"> Room</span>'], ["/#week", "Pick'em"], ["/#bingo", "Bingo"], ["/#brackets", "Brackets"], ["/#bets", 'Bets<span class="lg"> &amp; Fights</span>']]
     .map(([h, l]) => `<a href="${h}"${h === on ? ' class="on"' : ""}>${l}</a>`).join("") + `</nav></div></header>`;
 
 // ---------- The Locker Room scene (1000 x 470): lockers with gear on the left, the shower in the back right ----------
@@ -1001,7 +1002,7 @@ ${FIELD_CSS}
 <header><div class="wrap">
 <h1>RAMS <span>PICK'EM</span></h1>
 <div class="sub" id="sub">Loading...</div>
-<nav><button data-t="herd" class="on">Herd</button><a class="navlink" href="/locker">Locker<span class="lg"> Room</span></a><button data-t="week">Pick'em</button><button data-t="bingo">Bingo</button><button data-t="bets">Bets<span class="lg"> &amp; Fights</span></button></nav>
+<nav><button data-t="herd" class="on">Herd</button><a class="navlink" href="/locker">Locker<span class="lg"> Room</span></a><button data-t="week">Pick'em</button><button data-t="bingo">Bingo</button><button data-t="brackets">Brackets</button><button data-t="bets">Bets<span class="lg"> &amp; Fights</span></button></nav>
 </div></header>
 <template id="fieldtpl">${FIELD}</template>
 <main><div class="wrap" id="view"><div class="empty">Loading picks...</div></div></main>
@@ -1567,6 +1568,25 @@ function bingoView() {
   if (rb) rb.onclick = () => { rb.disabled = true; loadBingo("reroll"); };
 }
 
+// Brackets: everyone's playoff brackets. Picks (and the card images) show once the playoffs lock.
+let brk = null;
+function bracketsView() {
+  if (!brk) { view.innerHTML = '<div class="empty">Loading brackets...</div>'; fetch("/api/brackets").then((r) => r.json()).then((d) => { brk = d; if (tab === "brackets") bracketsView(); }).catch(() => { brk = { list: [], error: 1 }; if (tab === "brackets") bracketsView(); }); return; }
+  const B = brk, when = B.lock ? new Date(B.lock).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+  sub.textContent = "Road to SoFi" + (B.season ? " · " + B.season + " playoffs" : "");
+  const crates = (c) => Object.entries(c || {}).map(([t, n]) => n + " " + (t === "common" ? "" : t[0].toUpperCase() + t.slice(1) + " ") + (n === 1 ? "crate" : "crates")).join(", ");
+  const real = B.ready ? '<a href="/bracket/card/results" target="_blank" style="display:block;margin:0 0 18px;text-decoration:none"><img src="/bracket/card/results.svg" alt="The real playoff bracket" loading="lazy" style="width:100%;border-radius:10px;display:block"></a>' : "";
+  let body;
+  if (B.error) body = '<div class="empty">Couldn\'t load brackets. Refresh to try again.</div>';
+  else if (!B.list.length) body = '<div class="empty">' + (B.ready ? "No brackets yet. Be the first: run /bracket in Discord." : "Brackets open when the playoff field is set after Week 18. Run /bracket in Discord then.") + '</div>';
+  else body = (B.locked ? "" : '<p class="note">Picks can change until the first Wild Card kickoff' + (when ? ", " + esc(when) : "") + '. Run /bracket in Discord to make yours.</p>')
+    + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px">' + B.list.map((b) => '<a href="/bracket/card/' + b.uid + '/' + b.n + '" target="_blank" style="display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);color:inherit;text-decoration:none">'
+      + '<img src="/bracket/card/' + b.uid + '/' + b.n + '.svg" alt="' + esc(b.name) + ' bracket" loading="lazy" style="width:100%;border-radius:8px;display:block">'
+      + '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>' + esc(b.name) + ' <span style="opacity:.6">#' + b.n + '</span></b>' + (B.locked ? '<b style="color:#ffa300">' + b.ruts + ' RUTS</b>' : '<span style="opacity:.75">' + b.picks + ' of 13 picked</span>') + '</div>'
+      + '<div style="font-size:13px;opacity:.75">Champion: ' + esc(b.champ || "not picked yet") + (b.crown ? " · won the 2026 Crown" : "") + (crates(b.crates) ? " · " + esc(crates(b.crates)) : "") + '</div></a>').join("") + '</div>';
+  view.innerHTML = real + body;
+}
+
 function render() {
   cancelAnimationFrame(raf);
   if (tab !== "herd") herdHandler = null;
@@ -1575,6 +1595,7 @@ function render() {
   if (tab === "herd") { pasture(); if (!live) pollLive(); return; }
   if (tab === "bets") { betsView(); return; }
   if (tab === "bingo") { bingoView(); return; }
+  if (tab === "brackets") { bracketsView(); return; }
   const seg = '<div class="seg"><button data-pk="week" class="' + (tab === "table" ? "" : "on") + '">Picks</button><button data-pk="table" class="' + (tab === "table" ? "on" : "") + '">Standings</button></div>';
   const wireSeg = () => view.querySelectorAll("[data-pk]").forEach((b) => b.onclick = () => { tab = b.dataset.pk; history.replaceState(null, "", "#" + tab); render(); });
   if (tab === "week" || tab === "last") {
@@ -1616,7 +1637,7 @@ document.querySelectorAll("nav button").forEach((b) => b.onclick = () => { tab =
   const hp = new URLSearchParams(location.hash.slice(1)), k = hp.get("t");
   if (k) { try { localStorage.setItem("lr_t", k); } catch {} hp.delete("t"); history.replaceState(null, "", "#" + [...hp.keys()][0]); }
 }
-if (["week", "last", "table", "herd", "bets", "bingo"].includes(location.hash.slice(1))) tab = location.hash.slice(1);
+if (["week", "last", "table", "herd", "bets", "bingo", "brackets"].includes(location.hash.slice(1))) tab = location.hash.slice(1);
 fetch("/api/week").then((r) => r.json()).then((d) => { week = d; if (tab === "week") render(); }).catch((e) => { week = {error: e.message}; render(); });
 render();
 fetch("/api/history").then((r) => r.json()).then((d) => { hist = d; if (tab === "week" || tab === "last" || tab === "table") render(); }).catch(() => {});

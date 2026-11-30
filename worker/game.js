@@ -942,6 +942,16 @@ export class Game extends DurableObject {
     const u = uid && this.one("SELECT points FROM users WHERE id=?", uid);
     return { field: f, locked, me: uid, brackets: mine, board, points: u?.points ?? null, cost: BRACKET_COST, max: MAX_BRACKETS };
   }
+  /** Everyone's brackets for the site, picks and all. RUTS earned count once the playoffs start. */
+  async bracketsPublic() {
+    const f = await this.bracketField(), locked = !!f.lock && Date.now() >= f.lock;
+    const list = this.all("SELECT b.*, u.name FROM brackets b LEFT JOIN users u ON u.id = b.user_id WHERE b.season=?", f.season).map((r) => {
+      const picks = JSON.parse(r.picks || "{}"), e = locked ? sumAwards(awards(f, picks, r.tiebreak)) : null;
+      return { uid: r.user_id, name: shown(r.name) || "Ram", n: r.n, picks: Object.keys(picks).length, champ: picks.sb ? f.names[picks.sb] || picks.sb : null,
+        ...(locked ? { ruts: e.ruts, crates: e.crates, crown: e.crown } : {}) };
+    }).sort((a, b) => locked ? b.ruts - a.ruts || a.name.localeCompare(b.name) : a.name.localeCompare(b.name) || a.n - b.n);
+    return { season: f.season, ready: f.ready, lock: f.lock, locked, list };
+  }
   /** What a share card needs: one saved bracket (or the real results with uid "results"). */
   async bracketCard(uid, n) {
     const f = await this.bracketField();
