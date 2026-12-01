@@ -839,7 +839,7 @@ export class Game extends DurableObject {
           pool.push({ id: `w:${team}:${ev.id}`, label: `${team} wins (${team})`, win: ESPN_TEAM[team] || team, event: ev.id, kick: ev.kick });
         kick = Math.min(kick ?? ev.kick, ev.kick);
       }
-    } catch (e) { console.log("bingo nfl sleeper", e); }
+    } catch (e) { console.log("bingo nfl sleeper", e); this.feedError = String(e.message || e); }
     const out = { pool, kick: kick ?? g.kick };
     if (pool.length >= 24) this.meta(key, JSON.stringify(out));
     return out;
@@ -858,7 +858,7 @@ export class Game extends DurableObject {
     const nfl = kind === "nfl";
     let pool, lockAt;
     if (nfl) { const p = await this.bingoPoolNfl(g); pool = p.pool; lockAt = p.kick; } else { pool = await this.bingoPool(g); lockAt = g.kick; }
-    if (pool.length < 24) return { error: nfl ? "No other games with prop lines this week yet." : "Bingo squares aren't ready yet.", kind, game: g };
+    if (pool.length < 24) return { error: nfl ? "No other games with prop lines this week yet." : "Bingo squares aren't ready yet.", why: this.feedError, kind, game: g };
     const key = nfl ? "nfl:" + g.id : g.id;
     const locked = Date.now() >= lockAt;
     let row = uid && this.one("SELECT * FROM bingo WHERE user_id=? AND event_id=?", uid, key);
