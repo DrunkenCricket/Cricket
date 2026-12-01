@@ -476,6 +476,10 @@ export class Game extends DurableObject {
   async sleeper() {
     const st = await getJSON(`${SLEEPER}/v1/state/nfl`, { cacheTtl: 900 });
     const type = st.season_type === "post" ? "post" : "regular";
+    // Sleeper flips to the new week mid-week; the pick'em polls go up Tuesday morning. Use whichever is later.
+    if (type === "regular") {
+      try { const pk = await getJSON(STATE_URL, { cacheTtl: 120 }); if (String(pk.season) === String(st.season) && +pk.week > +st.week) st.week = +pk.week; } catch {}
+    }
     const url = `${SLEEPER}/projections/nfl/${st.season}/${st.week}?season_type=${type}&position[]=QB&position[]=RB&position[]=WR&position[]=TE`;
     const proj = (await getJSON(url, { cacheTtl: 1800 })).filter((p) => p.stats && p.team && p.player);
     const games = await getJSON(`${ESPN}/scoreboard?week=${st.week}&seasontype=${type === "post" ? 3 : 2}`, { cacheTtl: 300 });
