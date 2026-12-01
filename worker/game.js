@@ -54,6 +54,12 @@ const shown = (name) => /konata|mumpfield|mumfield/i.test(name || "")
 
 // Sleeper's free projections set the lines; ESPN's box score settles them.
 const SLEEPER = "https://api.sleeper.app";
+/** fetch + JSON with a browser-ish UA; names the host when it answers with an HTML error page. */
+async function getJSON(url, cf) {
+  const res = await fetch(url, { cf, headers: { "User-Agent": "Mozilla/5.0 (compatible; RamsHerdBot/1.0)", Accept: "application/json" } });
+  const text = await res.text();
+  try { return JSON.parse(text); } catch { throw new Error(`${new URL(url).host} answered ${res.status} (${text.slice(0, 40).replace(/\s+/g, " ")})`); }
+}
 const ESPN_TEAM = { WAS: "WSH" };   // Sleeper code -> ESPN code where they differ
 const SLEEPER_KEY = { pass_yds: "pass_yd", rush_yds: "rush_yd", rec_yds: "rec_yd", receptions: "rec" };
 const round5 = (v) => Math.max(10, Math.round(v / 5) * 5);
@@ -469,11 +475,11 @@ export class Game extends DurableObject {
 
   // ---------- generated props ----------
   async sleeper() {
-    const st = await (await fetch(`${SLEEPER}/v1/state/nfl`, { cf: { cacheTtl: 900 } })).json();
+    const st = await getJSON(`${SLEEPER}/v1/state/nfl`, { cacheTtl: 900 });
     const type = st.season_type === "post" ? "post" : "regular";
     const url = `${SLEEPER}/projections/nfl/${st.season}/${st.week}?season_type=${type}&position[]=QB&position[]=RB&position[]=WR&position[]=TE`;
-    const proj = (await (await fetch(url, { cf: { cacheTtl: 1800 } })).json()).filter((p) => p.stats && p.team && p.player);
-    const games = await (await fetch(`${ESPN}/scoreboard?week=${st.week}&seasontype=${type === "post" ? 3 : 2}`, { cf: { cacheTtl: 300 } })).json();
+    const proj = (await getJSON(url, { cacheTtl: 1800 })).filter((p) => p.stats && p.team && p.player);
+    const games = await getJSON(`${ESPN}/scoreboard?week=${st.week}&seasontype=${type === "post" ? 3 : 2}`, { cacheTtl: 300 });
     const byTeam = {};
     for (const ev of games.events || []) {
       const c = ev.competitions[0];
