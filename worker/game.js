@@ -780,7 +780,9 @@ export class Game extends DurableObject {
   async bingoGame() {
     let g = JSON.parse(this.meta("bingoGame") || "null");
     if (!g || Date.now() >= tuesday6(g.kick)) {
-      const next = await this.ramsGame();
+      let next;
+      try { next = await this.ramsGame(); }
+      catch (e) { console.log("bingoGame", e); throw new Error("Can't reach the NFL schedule right now, so this week's cards can't open yet. Try again in a bit."); }
       if (next && next.id !== g?.id) { g = { id: next.id, name: next.name, kick: next.kick }; this.meta("bingoGame", JSON.stringify(g)); }
     }
     if (g) g.ends = tuesday6(g.kick);
