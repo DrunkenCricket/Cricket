@@ -832,8 +832,10 @@ export class Game extends DurableObject {
     const key = "bingoPoolNfl2:" + g.id, saved = this.meta(key);
     if (saved) return JSON.parse(saved);
     let pool = [], kick = null;
+    this.feedError = "";
     try {
-      const { proj, gameOf } = await this.sleeper();
+      const { proj, gameOf, events } = await this.sleeper();
+      if (!events) this.feedError = "no games found for this week";
       const byEvent = {};
       for (const p of proj) {
         const ev = gameOf(p.team);
