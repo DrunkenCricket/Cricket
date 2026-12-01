@@ -490,7 +490,7 @@ export class Game extends DurableObject {
       for (const t of c.competitors) byTeam[t.team.abbreviation] = g;
     }
     const gameOf = (team) => byTeam[ESPN_TEAM[team] || team];
-    return { proj, gameOf };
+    return { proj, gameOf, week: st.week, events: (games.events || []).length };
   }
   name(p) { return `${p.player.first_name} ${p.player.last_name}`; }
 
@@ -821,8 +821,9 @@ export class Game extends DurableObject {
     if (saved) return JSON.parse(saved);
     let pool = [], kick = null;
     try {
-      const { proj, gameOf } = await this.sleeper();
+      const { proj, gameOf, week, events } = await this.sleeper();
       const byEvent = {};
+      this.feedError = `week ${week}, ${proj.length} projections, ${events} games`;
       for (const p of proj) {
         const ev = gameOf(p.team);
         if (!ev || ev.id === g.id || ev.kick >= g.ends || ev.kick < g.ends - 8 * 86400_000) continue;
