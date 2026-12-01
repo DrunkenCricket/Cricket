@@ -427,8 +427,7 @@ export class Game extends DurableObject {
 
   // ---------- props ----------
   async ramsGame() {
-    const res = await fetch(`${ESPN}/teams/14`, { cf: { cacheTtl: 300 } });
-    const ev = (await res.json()).team?.nextEvent?.[0];
+    const ev = (await getJSON(`${ESPN}/teams/14`, { cacheTtl: 300 })).team?.nextEvent?.[0];
     if (!ev) return null;
     const c = ev.competitions[0];
     return { id: ev.id, name: ev.shortName || ev.name, kick: Date.parse(ev.date), state: c.status?.type?.state };
