@@ -482,15 +482,27 @@ export class Game extends DurableObject {
     }
     const url = `${SLEEPER}/projections/nfl/${st.season}/${st.week}?season_type=${type}&position[]=QB&position[]=RB&position[]=WR&position[]=TE`;
     const proj = (await getJSON(url, { cacheTtl: 1800 })).filter((p) => p.stats && p.team && p.player);
-    const games = await getJSON(`${ESPN}/scoreboard?week=${st.week}&seasontype=${type === "post" ? 3 : 2}`, { cacheTtl: 300 });
     const byTeam = {};
-    for (const ev of games.events || []) {
-      const c = ev.competitions[0];
-      const g = { id: ev.id, name: ev.shortName, kick: Date.parse(ev.date), state: c.status?.type?.state };
-      for (const t of c.competitors) byTeam[t.team.abbreviation] = g;
+    let events = 0;
+    try {
+      const games = await getJSON(`${ESPN}/scoreboard?week=${st.week}&seasontype=${type === "post" ? 3 : 2}`, { cacheTtl: 300 });
+      for (const ev of games.events || []) {
+        const c = ev.competitions[0];
+        const g = { id: ev.id, name: ev.shortName, kick: Date.parse(ev.date), state: c.status?.type?.state };
+        for (const t of c.competitors) byTeam[t.team.abbreviation] = g;
+        events++;
+      }
+    } catch (e) {   // ESPN refusing us: the week's pick'em polls (posted from GitHub) carry the same games and ESPN ids
+      console.log("scoreboard", e);
+      const pk = await getJSON(STATE_URL, { cacheTtl: 120 });
+      for (const p of pk.polls || []) {
+        const kick = Date.parse(p.kick), g = { id: String(p.event_id), name: p.game, kick, state: kick > Date.now() ? "pre" : "in" };
+        for (const t of p.game.split(" @ ")) byTeam[t] = g;
+        events++;
+      }
     }
     const gameOf = (team) => byTeam[ESPN_TEAM[team] || team];
-    return { proj, gameOf, week: st.week, events: (games.events || []).length };
+    return { proj, gameOf, week: st.week, events };
   }
   name(p) { return `${p.player.first_name} ${p.player.last_name}`; }
 
@@ -821,9 +833,8 @@ export class Game extends DurableObject {
     if (saved) return JSON.parse(saved);
     let pool = [], kick = null;
     try {
-      const { proj, gameOf, week, events } = await this.sleeper();
+      const { proj, gameOf } = await this.sleeper();
       const byEvent = {};
-      this.feedError = `week ${week}, ${proj.length} projections, ${events} games`;
       for (const p of proj) {
         const ev = gameOf(p.team);
         if (!ev || ev.id === g.id || ev.kick >= g.ends || ev.kick < g.ends - 8 * 86400_000) continue;
