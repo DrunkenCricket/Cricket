@@ -1,3 +1,4 @@
+import { oops } from "./oops.js";
 // Public pick'em site served by the Worker.
 //   /              the page
 //   /api/week      this week's polls with who picked each side (live from Discord)
@@ -351,7 +352,7 @@ export async function handleSite(request, env, ctx) {
     if (!uid) return json({ error: "Your bracket link expired. Run /bracket in Discord for a new one." }, 0);
     const g = env.GAME.get(env.GAME.idFromName("main"));
     try { return json(body.op === "save" ? await g.saveBracket(uid, null, body.n, body.picks, body.tiebreak, body.games, body.scores, body.name) : body.op === "preview" ? await g.bracketPreview(uid, body.n, body.picks, body.tiebreak, body.games, body.scores, body.name) : await g.bracketView(uid), 0); }
-    catch (e) { return json({ error: String(e.message || e) }, 0); }
+    catch (e) { return json({ error: oops(e, false) }, 0); }
   }
   if (pathname === "/api/brackets" && env.GAME) return json(await env.GAME.get(env.GAME.idFromName("main")).bracketsPublic(), 60);
   if (pathname === "/api/payouts" && env.GAME) return json(await env.GAME.get(env.GAME.idFromName("main")).payouts(), 0);
@@ -365,7 +366,7 @@ export async function handleSite(request, env, ctx) {
     const uid = body.t ? await lockerUser(env, body.t) : null;
     const kind = (body.kind || new URL(request.url).searchParams.get("kind")) === "nfl" ? "nfl" : "rams";
     try { return json({ ...(await env.GAME.get(env.GAME.idFromName("main")).bingo(uid, null, body.op, kind)), me: uid, expired: !!body.t && !uid }, 0); }
-    catch (e) { return json({ error: String(e.message || e) }, 0); }
+    catch (e) { return json({ error: oops(e, false) }, 0); }
   }
   if (pathname === "/robots.txt") return new Response("User-agent: *\nDisallow: /lockeroom\nDisallow: /lockerroom\nDisallow: /locker\n", { headers: { "Content-Type": "text/plain" } });
   if (pathname === "/locker" || pathname === "/lockeroom" || pathname === "/lockerroom") return new Response(lockerPage(), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });
@@ -378,7 +379,7 @@ export async function handleSite(request, env, ctx) {
     const pm = pathname.match(/^\/api\/player\/(\d{5,25})$/);   // public game stats: RUTS, crates, history
     if (pm && env.GAME) { const l = await env.GAME.get(env.GAME.idFromName("main")).locker(pm[1]); delete l.look; return json(l, 15); }
   } catch (e) {
-    return json({ error: String(e.message || e) }, 10);
+    return json({ error: oops(e, false) }, 10);
   }
   // /ram/ID (page), /ram/ID.svg, and /ram/ID/OPTS~STAMP.svg where OPTS is "now", "bare" or an item id to try on.
   // The path form exists because the PNG proxy Discord uses drops query strings.

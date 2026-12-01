@@ -1,3 +1,4 @@
+import { oops } from "./oops.js";
 // Rams bot on a Cloudflare Worker: slash commands, the website (site.js), and the
 // minute timer that starts GitHub jobs on time (timer.js).
 //   /standings          season pick'em leaderboard
@@ -34,7 +35,7 @@ export default {
       if (interaction.type === 4) return json(await gameAutocomplete(interaction, env));
     } catch (err) {
       console.log("game error", err.stack || err);
-      return reply({ content: "Something went wrong. Try again in a minute." }, true);
+      return reply({ content: oops(err) }, true);
     }
 
     if (interaction.type === 2) {
@@ -43,7 +44,7 @@ export default {
         if (name === "standings") return reply(await standings());
         if (name === "mypicks") return reply(await myPicks(interaction), true);
       } catch (err) {
-        return reply({ content: "Couldn't load the picks log right now. Try again in a minute." }, true);
+        return reply({ content: oops(err) }, true);
       }
       return reply({ content: "Unknown command." }, true);
     }
