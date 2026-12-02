@@ -37,9 +37,12 @@ if not TOKEN or not NAME or not FILE:
 content = open(FILE, encoding="utf-8").read().strip()
 if len(content) > 2000:
     sys.exit(f"{FILE} is {len(content)} characters; Discord allows 2000.")
-matches = [c for g in call("GET", "/users/@me/guilds")
-           for c in call("GET", f"/guilds/{g['id']}/channels") if c.get("name") == NAME and c.get("type") in (0, 5)]
+import re
+norm = lambda n: re.sub(r"[^a-z0-9]+", "-", n.lower()).strip("-")   # "emotional regulation" matches "😌emotional-regulation"
+chans = [c for g in call("GET", "/users/@me/guilds") for c in call("GET", f"/guilds/{g['id']}/channels") if c.get("type") in (0, 5)]
+matches = [c for c in chans if c.get("name") == NAME] or [c for c in chans if norm(c.get("name", "")) == norm(NAME)] \
+    or [c for c in chans if norm(NAME) in norm(c.get("name", ""))]
 if len(matches) != 1:
     sys.exit(f"Found {len(matches)} text channels named #{NAME}; need exactly one.")
 msg = call("POST", f"/channels/{matches[0]['id']}/messages", {"content": content, "allowed_mentions": {"parse": []}})
-print(f"Posted {FILE} to #{NAME}: message {msg.get('id')}")
+print(f"Posted {FILE} to #{matches[0]['name']}: message {msg.get('id')}")
