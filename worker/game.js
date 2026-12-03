@@ -536,12 +536,18 @@ export class Game extends DurableObject {
     const soon = Date.now() + 15 * 60_000;
     const pool = proj.filter((p) => (p.stats.pts_ppr || 0) >= 6 && gameOf(p.team)?.state === "pre" && gameOf(p.team).kick > soon);
     if (!pool.length) return { error: "No games left to bet on this week." };
-    const p = pool[rand(pool.length)], pos = p.player.position, st = p.stats;
-    const options = (pos === "QB" ? ["pass_yds", st.rush_yd >= 15 && "rush_yds", (st.rush_td || 0) >= 0.25 && "any_td"]
-      : pos === "RB" ? ["rush_yds", st.rec >= 2 && "receptions", "any_td"]
-      : ["rec_yds", "receptions", (st.rec_td || 0) >= 0.3 && "any_td"]).filter(Boolean);
-    const stat = options[rand(options.length)];
-    return this.createProp({ ...opts, player: this.name(p), stat, line: lineFor(stat, st), event: gameOf(p.team) });
+    const { count = 1, ...rest } = opts, props = [];
+    for (let i = 0; i < count && pool.length; i++) {   // different players each time
+      const p = pool.splice(rand(pool.length), 1)[0], pos = p.player.position, st = p.stats;
+      const options = (pos === "QB" ? ["pass_yds", st.rush_yd >= 15 && "rush_yds", (st.rush_td || 0) >= 0.25 && "any_td"]
+        : pos === "RB" ? ["rush_yds", st.rec >= 2 && "receptions", "any_td"]
+        : ["rec_yds", "receptions", (st.rec_td || 0) >= 0.3 && "any_td"]).filter(Boolean);
+      const stat = options[rand(options.length)];
+      const r = await this.createProp({ ...rest, player: this.name(p), stat, line: lineFor(stat, st), event: gameOf(p.team) });
+      if (r.error && !props.length && i === count - 1) return r;
+      if (r.prop) props.push(r.prop);
+    }
+    return props.length ? { prop: props[0], props } : { error: "Couldn't post a bet right now." };
   }
 
   /** The Rams set: Stafford's yards, the top back, top two pass catchers, an anytime TD, and the other team's top receiver. */

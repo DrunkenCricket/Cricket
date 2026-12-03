@@ -188,7 +188,7 @@ export async function gameCommand(i, env, ctx) {
       }
       if (sub.name === "random") {
         const ch = i.channel_id || i.channel?.id;
-        const r = await g.randomProp({ channel_id: ch, token: i.token, by: uid });
+        const r = await g.randomProp({ channel_id: ch, token: i.token, by: uid, count: 5 });
         if (r.error) return err(r.error);
         const props = r.props || [r.prop];
         // first bet is the reply; the rest go out as follow-ups (no extra bot permissions needed)
