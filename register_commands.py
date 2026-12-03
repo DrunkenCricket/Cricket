@@ -56,7 +56,8 @@ COMMANDS = [
          {"name": n, "value": v} for v, n in [("light", "Light"), ("tan", "Tan"), ("golden", "Golden"), ("brown", "Brown"), ("dark", "Dark"), ("deep", "Deep"), ("gray", "Gray")]]}]},
     {"name": "ram", "description": "Show a ram", "type": 1, "contexts": [0],
      "options": [{"type": 6, "name": "user", "description": "Whose ram", "required": False}]},
-    {"name": "bet", "description": "Post a random prop bet. 20 RUTS to pick hits or misses; the right side wins a crate.", "type": 1, "contexts": [0]},
+    {"name": "bet", "description": "Post 5 random prop bets. 20 RUTS to pick hits or misses; the right side wins a crate.", "type": 1, "contexts": [0]},
+    {"name": "betrams", "description": "Post 5 random Rams prop bets. 20 RUTS to pick hits or misses; the right side wins a crate.", "type": 1, "contexts": [0]},
     {"name": "prop", "description": "Prop bets: post a random one, cancel yours, or check results", "type": 1, "contexts": [0],
      "options": [
          {"type": 1, "name": "random", "description": "Post a totally random bet: any team, any player, any stat"},

@@ -7,7 +7,7 @@ import { BRACKET_COST, MAX_BRACKETS } from "./bracket.js";
 
 const SITE = "https://rams-bot.ramsherd.workers.dev";
 const GOLD = 0xffa300;
-export const GAME_COMMANDS = new Set(["points", "crate", "inventory", "equip", "unequip", "body", "ram", "prop", "ruts", "fight", "locker", "lockeroom", "lockerroom", "giveruts", "moments", "herdcommands", "bet", "skin", "bingo", "bracket"]);
+export const GAME_COMMANDS = new Set(["points", "crate", "inventory", "equip", "unequip", "body", "ram", "prop", "ruts", "fight", "locker", "lockeroom", "lockerroom", "giveruts", "moments", "herdcommands", "bet", "betrams", "skin", "bingo", "bracket"]);
 
 const game = (env) => env.GAME.get(env.GAME.idFromName("main"));
 const who = (i) => i.member?.user || i.user;
@@ -22,7 +22,7 @@ const rarityName = (it) => RARITY[it.rarity]?.label || "SECRET";
 
 export async function gameCommand(i, env, ctx) {
   // /bet is a fresh, simple name for "/prop random" (no server overrides can hide it)
-  if (i.data.name === "bet") i = { ...i, data: { ...i.data, name: "prop", options: [{ type: 1, name: "random", options: [] }] } };
+  if (i.data.name === "bet" || i.data.name === "betrams") i = { ...i, rams: i.data.name === "betrams", data: { ...i.data, name: "prop", options: [{ type: 1, name: "random", options: [] }] } };
   const g = game(env), me = who(i), uid = me.id, name = nameOf(me);
   switch (i.data.name) {
     case "points": case "ruts": {
@@ -188,7 +188,7 @@ export async function gameCommand(i, env, ctx) {
       }
       if (sub.name === "random") {
         const ch = i.channel_id || i.channel?.id;
-        const r = await g.randomProp({ channel_id: ch, token: i.token, by: uid, count: 5 });
+        const r = await g.randomProp({ channel_id: ch, token: i.token, by: uid, count: 5, team: i.rams ? "LAR" : undefined });
         if (r.error) return err(r.error);
         const props = r.props || [r.prop];
         // first bet is the reply; the rest go out as follow-ups (no extra bot permissions needed)

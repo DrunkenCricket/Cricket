@@ -534,9 +534,9 @@ export class Game extends DurableObject {
   async randomProp(opts = {}) {
     const { proj, gameOf } = await this.sleeper();
     const soon = Date.now() + 15 * 60_000;
-    const pool = proj.filter((p) => (p.stats.pts_ppr || 0) >= 6 && gameOf(p.team)?.state === "pre" && gameOf(p.team).kick > soon);
-    if (!pool.length) return { error: "No games left to bet on this week." };
-    const { count = 1, ...rest } = opts, props = [];
+    const { count = 1, team, ...rest } = opts, props = [];
+    const pool = proj.filter((p) => (!team || p.team === team) && (p.stats.pts_ppr || 0) >= (team ? 3 : 6) && gameOf(p.team)?.state === "pre" && gameOf(p.team).kick > soon);
+    if (!pool.length) return { error: team ? "No Rams game left to bet on this week." : "No games left to bet on this week." };
     for (let i = 0; i < count && pool.length; i++) {   // different players each time
       const p = pool.splice(rand(pool.length), 1)[0], pos = p.player.position, st = p.stats;
       const options = (pos === "QB" ? ["pass_yds", st.rush_yd >= 15 && "rush_yds", (st.rush_td || 0) >= 0.25 && "any_td"]
