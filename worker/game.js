@@ -669,6 +669,9 @@ export class Game extends DurableObject {
     for (const d of this.all("SELECT p.id FROM props p WHERE p.stat='custom' AND p.status='open' AND EXISTS (SELECT 1 FROM props q WHERE q.stat='custom' AND q.status='open' AND q.player=p.player AND q.event_id=p.event_id AND q.id<p.id) AND NOT EXISTS (SELECT 1 FROM entries e WHERE e.prop_id=p.id)"))
       this.sql.exec("UPDATE props SET status='cancelled' WHERE id=?", d.id);
     const day = g?.kick && new Date(g.kick - 8 * 3600_000).toISOString().slice(0, 10);   // game day in PT, same whichever feed found it
+    if (g?.kick && !String(g.id).startsWith("slp"))   // real kickoff known now: move bets made from Sleeper's date-only schedule to it
+      for (const p of this.all("SELECT id, closes FROM props WHERE stat='custom' AND status='open' AND event_id LIKE 'slp%'"))
+        if (new Date(p.closes - 8 * 3600_000).toISOString().slice(0, 10) === day) this.sql.exec("UPDATE props SET closes=?, event_id=? WHERE id=?", g.kick, g.id, p.id);
     if (!g?.kick || g.kick < Date.now() + 10 * 60_000 || this.meta(`weeklyq:${day}`)) return;
     for (const q of WEEKLY_QUESTIONS) await this.createProp({ player: q, stat: "custom", line: 0, event: g });
     this.meta(`weeklyq:${day}`, Date.now());
