@@ -622,7 +622,7 @@ async function call(op, extra) {
   return d;
 }
 function draw() {
-  $("sub").innerHTML = h(S.name || "Your ram") + " · <b>" + S.points + " RUTS</b> · " + S.crates + " crate" + (S.crates === 1 ? "" : "s") + " waiting" + Object.entries(S.tiers || {}).map(([t, n]) => " + " + n + " " + (M.rarity[t]?.label || t)).join("") + " · " + S.items.length + " items · 🎯 Rare+ in " + (10 - (S.opened % 10)) + (10 - (S.opened % 10) === 1 ? " crate" : " crates");
+  $("sub").innerHTML = h(S.name || "Your ram") + " · <b>" + S.points + " RUTS</b> · " + S.crates + " crate" + (S.crates === 1 ? "" : "s") + " waiting" + Object.entries(S.tiers || {}).map(([t, n]) => " + " + n + " " + (M.rarity[t]?.label || t)).join("") + " · " + S.items.length + " items · 🎯 Epic+ in " + (10 - (S.opened % 10)) + (10 - (S.opened % 10) === 1 ? " crate" : " crates");
   $("bodies").innerHTML = Object.entries(M.bodies).map(([k, n]) => '<button data-b="' + k + '" class="' + ((S.look.body || "med") === k ? "on" : "") + '">' + n + "</button>").join(" ");
   $("skins").innerHTML = Object.entries(M.skins).map(([k, [n, c]]) => '<button class="sk' + ((S.look.face || "tan") === k ? " on" : "") + '" data-skin="' + k + '" title="' + n + '" style="background:' + c + '"></button>').join("");
   const b = $("buy");

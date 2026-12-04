@@ -357,10 +357,10 @@ export class Game extends DurableObject {
     const next = !min && FIRST_CRATE.find((id) => !owned.has(id));   // girl ram first, then the nose ring, for everyone
     if (next) return { id: next, guaranteed: true };
     if (rand(UNCANNY_ODDS) === 0) return { id: "finish_uncanny" };
-    // Every 10th crate a player opens is Rare or better (same odds between the rare+ tiers).
+    // Every 10th crate a player opens is Epic or better (same odds between the epic+ tiers).
     const pity = (u.opened + 1) % 10 === 0;
     const rank = Object.keys(RARITY), floor = min ? rank.indexOf(min) : 0;   // a Rare crate rolls Rare or better at the normal odds
-    const tiers = Object.entries(RARITY).filter(([k]) => POOL[k]?.length && rank.indexOf(k) >= floor && !(pity && k === "common"));
+    const tiers = Object.entries(RARITY).filter(([k]) => POOL[k]?.length && rank.indexOf(k) >= floor && !(pity && (k === "common" || k === "rare")));
     let r = rand(tiers.reduce((s, [, v]) => s + v.weight, 0));
     for (const [k, v] of tiers) {
       if ((r -= v.weight) < 0) return { id: POOL[k][rand(POOL[k].length)], pity };
