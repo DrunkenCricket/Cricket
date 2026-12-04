@@ -7,7 +7,7 @@ import { BRACKET_COST, MAX_BRACKETS } from "./bracket.js";
 
 const SITE = "https://rams-bot.ramsherd.workers.dev";
 const GOLD = 0xffa300;
-export const GAME_COMMANDS = new Set(["points", "crate", "inventory", "equip", "unequip", "body", "ram", "prop", "ruts", "fight", "locker", "lockeroom", "lockerroom", "giveruts", "moments", "herdcommands", "bet", "betrams", "skin", "bingo", "bracket"]);
+export const GAME_COMMANDS = new Set(["points", "crate", "inventory", "equip", "unequip", "body", "ram", "prop", "ruts", "fight", "locker", "lockeroom", "lockerroom", "giveruts", "moments", "herdcommands", "bet", "betrams", "dena", "skin", "bingo", "bracket"]);
 
 const game = (env) => env.GAME.get(env.GAME.idFromName("main"));
 const who = (i) => i.member?.user || i.user;
@@ -176,6 +176,16 @@ export async function gameCommand(i, env, ctx) {
         if (m.ok) { const j = await m.json(); await g.saveFightMessage(r.fight.id, j.channel_id, j.id); }
       })());
       return { type: 4, data: fightMessage(r.fight) };
+    }
+
+    case "dena": {   // mods: settle the weekly "Is Dena on his phone?" bet
+      const perms = BigInt(i.member?.permissions || 0);
+      if (!((perms & 8n) || (perms & 32n) || (perms & (1n << 40n)))) return err("Only mods can call Dena's phone.");
+      const on = i.data.options?.[0]?.value === "on";
+      const r = await g.settleDena(on);
+      if (r.error) return err(r.error);
+      return { type: 4, data: { content: on ? `📱 **Dena was ON his phone.** ${r.players.length} winner${r.players.length === 1 ? "" : "s"} on Yes got crates.`
+        : `📵 **Dena stayed OFF his phone.** ${r.players.length} winner${r.players.length === 1 ? "" : "s"} on No got crates.`, allowed_mentions: { parse: [] } } };
     }
 
     case "prop": {

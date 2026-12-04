@@ -658,6 +658,13 @@ export class Game extends DurableObject {
     this.meta(`weeklyq:${g.id}`, Date.now());
   }
 
+  /** /dena: settle the latest open Dena phone bet. */
+  async settleDena(onPhone) {
+    const p = this.one("SELECT id FROM props WHERE stat='custom' AND player=? AND status='open' ORDER BY created DESC LIMIT 1", WEEKLY_QUESTIONS[0]);
+    if (!p) return { error: "No open Dena phone bet right now." };
+    return this.settleCustom(p.id, onPhone);
+  }
+
   /** Mods settle a yes/no bet: "yes" pays the Yes side, "no" pays the No side. */
   async settleCustom(propId, yes) {
     const p = this.one("SELECT * FROM props WHERE id=?", propId);
