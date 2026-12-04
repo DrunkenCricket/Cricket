@@ -600,8 +600,8 @@ for (const [k, n, r, L, R, sw] of POSE_LIST) { POSES[k] = { L, R, s: sw }; item(
 // Hunched Over: shoulders up, hands in at the chest, head dropped and eyes down (renderRam reads .hunch)
 POSES.hunched = { L: -86, R: 86, s: 1, hunch: true };
 item("pose_hunched", "Hunched Over", "pose", "epic");
-// Glowing Phone: held screen-up; faceGlow lights the face from below in head space
-item("hand_phone", "Glowing Phone", "hand", "epic", {
+// Dena's Phone: held screen-up; faceGlow lights the face from below in head space
+item("hand_phone", "Dena's Phone", "hand", "epic", {
   svg: `<path d="M -6 -10 L -40 -150 L 40 -150 L 6 -10 Z" fill="#bfe8ff" opacity=".22"/>
     <g transform="rotate(-12)"><rect x="-17" y="-40" width="34" height="58" rx="7" fill="#1f2230" stroke="${OUT}" stroke-width="5"/>
     <rect x="-12" y="-35" width="24" height="48" rx="4" fill="#9fdcff"/><rect x="-12" y="-35" width="24" height="48" rx="4" fill="#fff" opacity=".35"/>
