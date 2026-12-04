@@ -63,7 +63,11 @@ COMMANDS = [
          {"type": 1, "name": "random", "description": "Post a totally random bet: any team, any player, any stat"},
          {"type": 1, "name": "cancel", "description": "Cancel a bet you posted (mods: any bet) and refund everyone", "options": [
              {"type": 4, "name": "id", "description": "Bet number", "required": True}]},
-         {"type": 1, "name": "check", "description": "Check ESPN now and settle any finished bets"}]},
+         {"type": 1, "name": "check", "description": "Check ESPN now and settle any finished bets"},
+         {"type": 1, "name": "settle", "description": "Mods: settle a yes/no bet (like the weekly Dena phone bet)", "options": [
+             {"type": 4, "name": "id", "description": "Bet number", "required": True},
+             {"type": 3, "name": "result", "description": "How it went", "required": True, "choices": [
+                 {"name": "Yes", "value": "yes"}, {"name": "No", "value": "no"}]}]}]},
 ]
 
 if not TOKEN:

@@ -1447,11 +1447,11 @@ function pasture() {
 function betButtons(b) {
   if (b.status !== "open" || b.closes <= Date.now()) return "";
   const me = myId(), mine = me && b.users.find((u) => u.id === me);
-  if (mine) return '<div class="betme">You took <b>' + (mine.side === "no" ? "❌ It misses" : "✅ It hits") + '</b>' + (mine.units > 1 ? " · " + mine.units * ${PROP_COST} + " RUTS for " + mine.units + " crates" : "") + '</div>';
+  if (mine) return '<div class="betme">You took <b>' + (mine.side === "no" ? (b.stat === "custom" ? "❌ No" : "❌ It misses") : (b.stat === "custom" ? "✅ Yes" : "✅ It hits")) + '</b>' + (mine.units > 1 ? " · " + mine.units * ${PROP_COST} + " RUTS for " + mine.units + " crates" : "") + '</div>';
   if (!me) return '<div class="betme dim">Run /locker in Discord once to bet from here.</div>';
   const u = betUnits[b.id] || 1;
   return '<div class="stake"><button data-units="' + b.id + '" data-d="-1"' + (u <= 1 ? " disabled" : "") + '>−</button><span><b>' + u * ${PROP_COST} + ' RUTS</b> · wins ' + u + (u === 1 ? " crate" : " crates") + '</span><button data-units="' + b.id + '" data-d="1"' + (u >= ${MAX_UNITS} ? " disabled" : "") + '>+</button></div>'
-    + '<div class="betbtns"><button data-bet="' + b.id + '" data-side="yes">✅ It hits</button><button data-bet="' + b.id + '" data-side="no">❌ It misses</button></div><div class="beterr" id="be' + b.id + '"></div>';
+    + '<div class="betbtns"><button data-bet="' + b.id + '" data-side="yes">' + (b.stat === "custom" ? "✅ Yes" : "✅ It hits") + '</button><button data-bet="' + b.id + '" data-side="no">' + (b.stat === "custom" ? "❌ No" : "❌ It misses") + '</button></div><div class="beterr" id="be' + b.id + '"></div>';
 }
 const betUnits = {};
 function wireBets() {
@@ -1475,10 +1475,11 @@ function betsView() {
   const left = (t) => { const m = Math.round((t - Date.now()) / 60000); return m <= 0 ? "closed" : m < 60 ? m + "m left" : m < 1440 ? Math.round(m / 60) + "h left" : Math.round(m / 1440) + "d left"; };
   const card = (b) => {
     const st = b.status === "open" ? (b.closes > Date.now() ? '<span class="lock">Closes ' + when(new Date(b.closes)) + " · " + left(b.closes) + "</span>" : "Live · entries closed")
+      : b.stat === "custom" && b.status === "hit" ? '<span class="rhit">YES</span>' : b.stat === "custom" && b.status === "miss" ? '<span class="rmiss">NO</span>'
       : b.status === "hit" ? '<span class="rhit">HIT · ' + b.value + " " + esc(b.label) + "</span>" : b.status === "miss" ? '<span class="rmiss">Missed · ' + b.value + "</span>" : "Cancelled";
     return '<div class="game bet ' + b.status + '"><div class="meta"><span>Bet #' + b.id + " · " + esc(b.game) + "</span><span>" + st + "</span></div>"
-      + '<div class="bt">' + esc(b.player) + " gets <b>" + b.line + "+</b> " + esc(b.label) + "</div>"
-      + sideRow("✅ Hits", b.users.filter((u) => u.side !== "no"), b.status === "hit") + sideRow("❌ Misses", b.users.filter((u) => u.side === "no"), b.status === "miss")
+      + '<div class="bt">' + (b.stat === "custom" ? esc(b.player) : esc(b.player) + " gets <b>" + b.line + "+</b> " + esc(b.label)) + "</div>"
+      + sideRow(b.stat === "custom" ? "✅ Yes" : "✅ Hits", b.users.filter((u) => u.side !== "no"), b.status === "hit") + sideRow(b.stat === "custom" ? "❌ No" : "❌ Misses", b.users.filter((u) => u.side === "no"), b.status === "miss")
       + betButtons(b) + "</div>";
   };
   const done = bets.filter((b) => b.status !== "open");

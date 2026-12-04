@@ -44,7 +44,10 @@ export const STATS = {
   tackles: ["defensive", "totalTackles", "tackles"],
   sacks: ["defensive", "sacks", "sacks"],
   any_td: ["multi", [["rushing", "rushingTouchdowns"], ["receiving", "receivingTouchdowns"]], "touchdowns"],
+  custom: ["custom", null, ""],   // yes/no question in .player, settled by a mod with /prop settle
 };
+// Weekly yes/no bets made for every Rams game (site only), settled by a mod.
+const WEEKLY_QUESTIONS = ["Is Dena on his phone during the Rams game?"];
 
 // Konata Mumpfield never appears by name.
 const K_WORDS = ["Kumquat", "Kombucha", "Kettlebell", "Karaoke", "Kazoo", "Kiwi", "Ketchup", "Kangaroo", "Kale", "Kebab", "Koala", "Kickflip", "Karate", "Kayak", "Keyboard", "Kimchi", "Knuckles", "Kilowatt", "Kettlecorn", "Kitten"];
@@ -648,11 +651,30 @@ export class Game extends DurableObject {
     return { prop: { ...p, status: "cancelled" }, players };
   }
 
+  /** Once per Rams game: the weekly yes/no bets (shown on the site; closes at kickoff). */
+  async weeklyQuestions(g) {
+    if (!g?.kick || g.kick < Date.now() + 10 * 60_000 || this.meta(`weeklyq:${g.id}`)) return;
+    for (const q of WEEKLY_QUESTIONS) await this.createProp({ player: q, stat: "custom", line: 0, event: g });
+    this.meta(`weeklyq:${g.id}`, Date.now());
+  }
+
+  /** Mods settle a yes/no bet: "yes" pays the Yes side, "no" pays the No side. */
+  async settleCustom(propId, yes) {
+    const p = this.one("SELECT * FROM props WHERE id=?", propId);
+    if (!p || p.stat !== "custom") return { error: "That's not a yes/no bet." };
+    if (p.status !== "open") return { error: `Bet #${propId} is already ${p.status}.` };
+    const players = this.settle(p, yes, yes ? 1 : 0);
+    const done = { ...p, status: yes ? "hit" : "miss", value: yes ? 1 : 0 };
+    await this.announce(done, players, this.count(p.id));
+    return { prop: done, players };
+  }
+
   async resolveProps() {
     const open = this.all("SELECT * FROM props WHERE status='open'");
     const done = [];
     const boxes = {};
     for (const p of open) {
+      if (p.stat === "custom") continue;   // a mod settles these
       const box = (boxes[p.event_id] ||= await this.box(p.event_id));
       if (!box || box.state === "pre") continue;
       const v = this.statFor(box, p.player, p.stat) ?? 0;
@@ -675,7 +697,7 @@ export class Game extends DurableObject {
       if (res.ok) break;
     }
     if ((p.status === "hit" || p.status === "miss") && players.length && p.channel_id) {
-      const what = p.status === "hit" ? `**${shown(p.player)}** hit ${p.line}+ ${STATS[p.stat][2]}!` : `**${shown(p.player)}** fell short with ${p.value} ${STATS[p.stat][2]}. The faders win!`;
+      const what = p.stat === "custom" ? `${p.player} **${p.status === "hit" ? "Yes" : "No"}**.` : p.status === "hit" ? `**${shown(p.player)}** hit ${p.line}+ ${STATS[p.stat][2]}!` : `**${shown(p.player)}** fell short with ${p.value} ${STATS[p.stat][2]}. The faders win!`;
       await fetch(`https://discord.com/api/v10/channels/${p.channel_id}/messages`, {
         method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bot ${this.env.DISCORD_BOT_TOKEN}` },
         body: JSON.stringify({ content: `🎉 ${what} ${players.map((u) => `<@${u}>`).join(" ")} won! One crate per ${PROP_COST} RUTS they put in.`,
@@ -791,7 +813,7 @@ export class Game extends DurableObject {
     await this.syncPicks();
     try { await this.syncVotes(); } catch (e) { console.log("votes", e); }
     const n = await this.resolveProps();
-    try { await this.bingoGame(); await this.bingoUpdate(); } catch (e) { console.log("bingo", e); }
+    try { const bg = await this.bingoGame(); await this.bingoUpdate(); if (bg) await this.weeklyQuestions(bg); } catch (e) { console.log("bingo", e); }
     try { await this.bracketSettle(); } catch (e) { console.log("bracket", e); }
     return n;
   }
@@ -1146,20 +1168,22 @@ export function propMessage(p, count = {}) {
   p = { ...p, player: shown(p.player) };
   const ts = Math.floor(p.closes / 1000);
   const plural = (n) => `${n} winner${n === 1 ? "" : "s"}`;
-  const result = p.status === "hit" ? `\n\n✅ **HIT** - ${p.value} ${stat}. ${plural(c.yes)} on the FOR side got a crate.`
+  const yn = p.stat === "custom";
+  const result = yn && (p.status === "hit" || p.status === "miss") ? `\n\n${p.status === "hit" ? "✅ **YES**" : "❌ **NO**"}. ${plural(p.status === "hit" ? c.yes : c.no)} got a crate.`
+    : p.status === "hit" ? `\n\n✅ **HIT** - ${p.value} ${stat}. ${plural(c.yes)} on the FOR side got a crate.`
     : p.status === "miss" ? `\n\n❌ **MISSED** - finished with ${p.value} ${stat}. ${plural(c.no)} on the AGAINST side got a crate.`
     : p.status === "cancelled" ? "\n\n🚫 **Cancelled** - entries refunded." : "";
   const open = p.status === "open";
   return {
     embeds: [{
-      title: `🎲 Bet #${p.id}: ${p.player} gets ${p.line}+ ${stat}`,
+      title: yn ? `🎲 Bet #${p.id}: ${p.player}` : `🎲 Bet #${p.id}: ${p.player} gets ${p.line}+ ${stat}`,
       description: `${p.game}\nPick a side: **${PROP_COST} RUTS**  •  Right side wins **a crate**\n${open ? `Closes <t:${ts}:R>` : ""}${result}`,
       color: p.status === "hit" ? 0x22c55e : p.status === "miss" ? 0xef4444 : GOLD,
       footer: { text: `${c.yes} for  •  ${c.no} against` },
     }],
     components: open ? [{ type: 1, components: [
-      { type: 2, style: 3, custom_id: `prop:${p.id}`, label: `It hits (${PROP_COST})`, emoji: { name: "✅" } },
-      { type: 2, style: 4, custom_id: `propno:${p.id}`, label: `It misses (${PROP_COST})`, emoji: { name: "❌" } }] }] : [],
+      { type: 2, style: 3, custom_id: `prop:${p.id}`, label: `${yn ? "Yes" : "It hits"} (${PROP_COST})`, emoji: { name: "✅" } },
+      { type: 2, style: 4, custom_id: `propno:${p.id}`, label: `${yn ? "No" : "It misses"} (${PROP_COST})`, emoji: { name: "❌" } }] }] : [],
     allowed_mentions: { parse: [] },
   };
 }

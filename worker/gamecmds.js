@@ -210,6 +210,12 @@ export async function gameCommand(i, env, ctx) {
         ctx.waitUntil(g.announce(r.prop, r.players));
         return err(`Bet #${o.id} cancelled. ${r.players.length} entr${r.players.length === 1 ? "y" : "ies"} refunded.`);
       }
+      if (sub.name === "settle") {
+        if (!isMod) return err("Only mods can settle yes/no bets.");
+        const r = await g.settleCustom(o.id, o.result === "yes");
+        if (r.error) return err(r.error);
+        return err(`Bet #${o.id} settled **${o.result === "yes" ? "Yes" : "No"}**. ${r.players.length} winner${r.players.length === 1 ? "" : "s"} got crates.`);
+      }
       if (sub.name === "check") {
         const n = await g.resolveProps();
         return err(n ? `Settled ${n} bet${n === 1 ? "" : "s"}.` : "Nothing to settle yet.");
