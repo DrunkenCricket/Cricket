@@ -651,6 +651,18 @@ export class Game extends DurableObject {
     return { prop: { ...p, status: "cancelled" }, players };
   }
 
+  /** Next Rams game from Sleeper's schedule (date only) for when ESPN won't answer; "kick" is 9 AM PT that day, so bets close early, never late. */
+  async nextRamsSleeper() {
+    try {
+      const st = await getJSON(`${SLEEPER}/v1/state/nfl`, { cacheTtl: 900 });
+      const sched = await getJSON(`https://api.sleeper.com/schedule/nfl/${st.season_type === "post" ? "post" : "regular"}/${st.season}`, { cacheTtl: 3600 });
+      const g = sched.filter((x) => (x.home === "LAR" || x.away === "LAR") && x.status !== "complete")
+        .map((x) => ({ id: "slp" + x.game_id, name: `${x.away} @ ${x.home}`, kick: Date.parse(`${x.date}T17:00:00Z`) }))
+        .filter((x) => x.kick > Date.now()).sort((a, b) => a.kick - b.kick)[0];
+      return g || null;
+    } catch (e) { console.log("sleeper schedule", e); return null; }
+  }
+
   /** Once per Rams game: the weekly yes/no bets (shown on the site; closes at kickoff). */
   async weeklyQuestions(g) {
     if (!g?.kick || g.kick < Date.now() + 10 * 60_000 || this.meta(`weeklyq:${g.id}`)) return;
@@ -820,7 +832,7 @@ export class Game extends DurableObject {
     await this.syncPicks();
     try { await this.syncVotes(); } catch (e) { console.log("votes", e); }
     const n = await this.resolveProps();
-    try { const bg = await this.bingoGame(); await this.bingoUpdate(); await this.weeklyQuestions(bg?.kick > Date.now() ? bg : await this.ramsGame().catch(() => null)); } catch (e) { console.log("bingo", e); }
+    try { const bg = await this.bingoGame(); await this.bingoUpdate(); await this.weeklyQuestions(bg?.kick > Date.now() ? bg : await this.ramsGame().catch(() => this.nextRamsSleeper())); } catch (e) { console.log("bingo", e); }
     try { await this.bracketSettle(); } catch (e) { console.log("bracket", e); }
     return n;
   }
