@@ -597,6 +597,18 @@ const POSE_LIST = [
   ["lombardi", "Lombardi Lift", "mythic", 150, -150, 4],
 ];
 for (const [k, n, r, L, R, sw] of POSE_LIST) { POSES[k] = { L, R, s: sw }; item(`pose_${k}`, n, "pose", r); }
+// Hunched Over: shoulders up, hands in at the chest, head dropped and eyes down (renderRam reads .hunch)
+POSES.hunched = { L: -86, R: 86, s: 1, hunch: true };
+item("pose_hunched", "Hunched Over", "pose", "epic");
+// Glowing Phone: held screen-up; faceGlow lights the face from below in head space
+item("hand_phone", "Glowing Phone", "hand", "epic", {
+  svg: `<path d="M -6 -10 L -40 -150 L 40 -150 L 6 -10 Z" fill="#bfe8ff" opacity=".22"/>
+    <g transform="rotate(-12)"><rect x="-17" y="-40" width="34" height="58" rx="7" fill="#1f2230" stroke="${OUT}" stroke-width="5"/>
+    <rect x="-12" y="-35" width="24" height="48" rx="4" fill="#9fdcff"/><rect x="-12" y="-35" width="24" height="48" rx="4" fill="#fff" opacity=".35"/>
+    <path d="M -7 -26 L 7 -26 M -7 -19 L 4 -19 M -7 -12 L 7 -12" stroke="#4a7fd6" stroke-width="2.5" stroke-linecap="round"/></g>`,
+  faceGlow: `<defs><radialGradient id="phoneglow" cx=".55" cy="1.05" r=".75"><stop offset="0" stop-color="#ffffff" stop-opacity=".85"/><stop offset=".4" stop-color="#cdeeff" stop-opacity=".45"/><stop offset="1" stop-color="#9fdcff" stop-opacity="0"/></radialGradient></defs>
+    <path d="M 182 300 C 186 350, 216 380, 256 380 C 296 380, 326 350, 330 300 L 336 204 C 280 220, 232 220, 176 204 Z" fill="url(#phoneglow)"/>`,
+});
 // The Mythic pose brings its own spotlight, drawn between the background and the ram.
 ITEMS.pose_lombardi.aura = `<defs><radialGradient id="pz_lift"><stop offset="0" stop-color="#ffe27a" stop-opacity=".75"/><stop offset=".6" stop-color="#ffc82c" stop-opacity=".25"/><stop offset="1" stop-color="#ffc82c" stop-opacity="0"/></radialGradient></defs>` +
   `<path d="M 196 0 L 316 0 L 470 512 L 42 512 Z" fill="#fff7c2" opacity=".12"/><circle cx="256" cy="250" r="230" fill="url(#pz_lift)"/>` +
@@ -785,7 +797,7 @@ export function renderRam(look = {}, size = 512, t = null) {
     ? [222, 290].map((cx) => `<ellipse cx="${cx}" cy="252" rx="24" ry="17" fill="#f6efe4"/><circle cx="${cx + 2}" cy="253" r="11" fill="#7a5a1e"/><circle cx="${cx + 2}" cy="253" r="5" fill="#0a0a0a"/><circle cx="${cx - 2}" cy="248" r="3" fill="#fff"/><path d="M ${cx - 26} 248 Q ${cx} 228 ${cx + 26} 248" fill="${faceC}" stroke="#8a6440" stroke-width="2"/><path d="M ${cx - 25} 254 Q ${cx} 272 ${cx + 25} 254" fill="none" stroke="#9c7650" stroke-width="2.5"/>`).join("")
       + `<path d="M 230 340 Q 256 352 284 339 L 282 344 Q 256 356 232 345 Z" fill="#f4efe2"/>`
     : `<ellipse cx="222" cy="252" rx="22" ry="25" fill="#fff" ${S}/><ellipse cx="290" cy="252" rx="22" ry="25" fill="#fff" ${S}/>
-      <circle cx="228" cy="257" r="10" fill="${OUT}"/><circle cx="284" cy="257" r="10" fill="${OUT}"/><circle cx="231" cy="253" r="3.5" fill="#fff"/><circle cx="287" cy="253" r="3.5" fill="#fff"/>
+      <circle cx="228" cy="${pose.hunch ? 266 : 257}" r="10" fill="${OUT}"/><circle cx="284" cy="${pose.hunch ? 266 : 257}" r="10" fill="${OUT}"/><circle cx="231" cy="${pose.hunch ? 263 : 253}" r="3.5" fill="#fff"/><circle cx="287" cy="${pose.hunch ? 263 : 253}" r="3.5" fill="#fff"/>
       ${girl ? `<path d="M 198 236 l -10 -8 M 204 230 l -6 -10 M 212 228 l -2 -11 M 314 236 l 10 -8 M 308 230 l 6 -10 M 300 228 l 2 -11" stroke="${OUT}" stroke-width="5" stroke-linecap="round"/>
         <path d="M 200 214 Q 222 204 244 214 M 268 214 Q 290 204 312 214" stroke="${OUT}" stroke-width="8" fill="none" stroke-linecap="round"/>`
         : `<path d="M 194 218 L 246 232 M 318 218 L 266 232" stroke="${OUT}" stroke-width="13" stroke-linecap="round"/>`}`;
@@ -801,6 +813,7 @@ export function renderRam(look = {}, size = 512, t = null) {
     ${I("finish")?.face || ""}
     ${marks?.face ? marks.fn(body) : ""}
     ${I("mouth")?.svg || ""}${I("nose")?.svg || ""}${I("eyes")?.svg || ""}
+    ${I("hand")?.faceGlow || ""}
     ${hornLayer(I("horns") || ITEMS.horns_curl)}
     ${TUFT.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r + 5}" fill="${OUT}"/>`).join("")}${TUFT.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fleece}"/>`).join("")}
     ${I("head")?.svg || ""}
@@ -831,7 +844,7 @@ export function renderRam(look = {}, size = 512, t = null) {
       ${gear?.fn && !handGear ? gear.fn(body) : ""}
       ${body.upL ? "" : `<g ${gArmL}>${hL}${onHand("L")}</g>`}
       ${body.upR ? "" : `<g ${gArmR}>${hR}${onHand("R")}${held}</g>`}
-      <g ${gHead}>${head}</g>
+      <g ${gHead}>${pose.hunch ? `<g transform="translate(0 44) rotate(4 256 300)">${head}</g>` : head}</g>
       ${neck?.svg ? `<g transform="translate(256 0) scale(${bodyW(body).toFixed(3)} 1) translate(-256 0)">${neck.svg}</g>` : ""}
       ${upper}
     </g>
