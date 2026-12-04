@@ -820,7 +820,7 @@ export class Game extends DurableObject {
     await this.syncPicks();
     try { await this.syncVotes(); } catch (e) { console.log("votes", e); }
     const n = await this.resolveProps();
-    try { const bg = await this.bingoGame(); await this.bingoUpdate(); if (bg) await this.weeklyQuestions(bg); } catch (e) { console.log("bingo", e); }
+    try { const bg = await this.bingoGame(); await this.bingoUpdate(); await this.weeklyQuestions(bg?.kick > Date.now() ? bg : await this.ramsGame().catch(() => null)); } catch (e) { console.log("bingo", e); }
     try { await this.bracketSettle(); } catch (e) { console.log("bracket", e); }
     return n;
   }
