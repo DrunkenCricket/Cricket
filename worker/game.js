@@ -2,7 +2,7 @@
 //
 // Points:  +5 for every pick'em vote, +10 more when it's right (from data/picks.csv, Week 12 of 2026 onward).
 //          Each finished week: most correct picks wins a crate; 2nd and 3rd place get 20 RUTS. Ties share.
-// Crates:  every 10th crate a player opens is guaranteed Rare or better.
+// Crates:  every 10th crate a player opens is guaranteed Epic or better.
 //          60 points each. Everyone starts with one free crate, and their first crate is always the Girl Ram.
 //          Duplicates refund points by rarity.
 // Props:   admins post "PLAYER gets N+ STAT". Entry costs 20 points; a hit wins a crate.
