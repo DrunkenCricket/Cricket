@@ -1156,7 +1156,8 @@ export class Game extends DurableObject {
     const rows = this.all("SELECT * FROM props WHERE status='open' OR created > ? ORDER BY (status='open') DESC, closes ASC LIMIT 40", Date.now() - 7 * 86400_000);
     return rows.map((p) => ({ id: p.id, player: shown(p.player), stat: p.stat, label: STATS[p.stat]?.[2] || p.stat, line: p.line, game: p.game,
       closes: p.closes, status: p.status, value: p.value,
-      users: this.all("SELECT e.user_id AS id, u.name, COALESCE(e.side,'yes') AS side, COALESCE(e.units,1) AS units FROM entries e LEFT JOIN users u ON u.id = e.user_id WHERE e.prop_id=? ORDER BY e.ts", p.id) }));
+      users: this.all("SELECT e.user_id AS id, u.name, COALESCE(e.side,'yes') AS side, COALESCE(e.units,1) AS units FROM entries e LEFT JOIN users u ON u.id = e.user_id WHERE e.prop_id=? ORDER BY e.ts", p.id) }))
+      .filter((b) => b.status !== "cancelled" || b.users.length);   // empty cancelled bets are just clutter
   }
   herd() { return this.all("SELECT id, name, points FROM users"); }
   /** Recent crate payouts (bet wins, bingos) with names, for checking that winners got paid. */
