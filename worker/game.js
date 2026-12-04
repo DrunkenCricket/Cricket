@@ -665,9 +665,10 @@ export class Game extends DurableObject {
 
   /** Once per Rams game: the weekly yes/no bets (shown on the site; closes at kickoff). */
   async weeklyQuestions(g) {
-    if (!g?.kick || g.kick < Date.now() + 10 * 60_000 || this.meta(`weeklyq:${g.id}`)) return;
+    const day = g?.kick && new Date(g.kick - 8 * 3600_000).toISOString().slice(0, 10);   // game day in PT, same whichever feed found it
+    if (!g?.kick || g.kick < Date.now() + 10 * 60_000 || this.meta(`weeklyq:${day}`)) return;
     for (const q of WEEKLY_QUESTIONS) await this.createProp({ player: q, stat: "custom", line: 0, event: g });
-    this.meta(`weeklyq:${g.id}`, Date.now());
+    this.meta(`weeklyq:${day}`, Date.now());
   }
 
   /** /dena: settle the latest open Dena phone bet. */
