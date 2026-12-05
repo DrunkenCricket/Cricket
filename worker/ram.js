@@ -222,6 +222,41 @@ for (const [dk, dname, rarity, d] of SHIRT_DESIGNS) {
   }
 }
 
+// ---------- HOODIES: their own cut (long sleeves, hood down on the shoulders, strings, front pocket) ----------
+function hoodieBits(d, b) {
+  const y = b.chest[1] + 40, trim = d.collar;
+  return `<path d="M ${b.chest[0] - 40} ${y} L ${b.chest[0] + 40} ${y} L ${b.chest[0] + 50} ${y + 30} L ${b.chest[0] - 50} ${y + 30} Z" fill="${d.pocket || d.fill}" ${S6}/>
+    <path d="M 196 298 C 210 330, 302 330, 316 298 C 300 318, 212 318, 196 298 Z" fill="${d.hood || d.fill}" ${S}/>
+    <path d="M 244 318 L 240 352 M 268 318 L 272 352" stroke="${trim}" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="240" cy="354" r="4" fill="${trim}" stroke="${OUT}" stroke-width="2"/><circle cx="272" cy="354" r="4" fill="${trim}" stroke="${OUT}" stroke-width="2"/>`;
+}
+const rams = (c, c2) => (b) => txt("RAMS", b.chest[0], b.chest[1] + 18, 40, c) + (c2 ? `<rect x="${b.chest[0] - 60}" y="${b.chest[1] + 26}" width="120" height="5" rx="2" fill="${c2}"/>` : "");
+const holo = `<linearGradient id="hd_holo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9ccf"/><stop offset=".25" stop-color="#9fe8ff"/><stop offset=".5" stop-color="#d9b8ff"/><stop offset=".75" stop-color="#b8ffd9"/><stop offset="1" stop-color="#ffe8a8"/></linearGradient>`;
+const glint = (c) => Array.from({ length: 14 }, (_, i) => sparkle(120 + (i * 61) % 280, 300 + (i * 37) % 170, 5 + (i % 3) * 3, c)).join("");
+const HOODIES = [
+  ["black", "Black Hoodie", "common", { fill: "#1c1c22", collar: "#e5e7eb" }],
+  ["black_zip", "Black Zip-Up", "common", { fill: "#1c1c22", collar: "#9aa3b2", over: (b) => `<path d="M 256 322 L 256 470" stroke="#9aa3b2" stroke-width="3" stroke-dasharray="4 3"/>` }],
+  ["blue", "Royal Blue Hoodie", "rare", { fill: BLUE, collar: "#fff" }], ["gold", "Gold Hoodie", "rare", { fill: GOLD, collar: BLUE }],
+  ["red", "Red Hoodie", "rare", { fill: "#b91c1c", collar: "#fff" }], ["green", "Forest Hoodie", "rare", { fill: "#166534", collar: "#fff" }],
+  ["pink", "Pink Hoodie", "rare", { fill: "#ff8fbf", collar: "#fff" }], ["purple", "Purple Hoodie", "rare", { fill: "#6d28d9", collar: "#ffd400" }],
+  ["heather", "Heather Gray Hoodie", "rare", { fill: "#9ca3af", collar: "#fff" }], ["orange", "Orange Hoodie", "rare", { fill: "#ea580c", collar: "#fff" }],
+  ["rams_blue", "RAMS Hoodie (Blue)", "epic", { fill: BLUE, collar: GOLD, deco: rams(GOLD, "#fff") }],
+  ["rams_black", "RAMS Hoodie (Black)", "epic", { fill: "#1c1c22", collar: GOLD, deco: rams(GOLD) }],
+  ["rams_white", "RAMS Hoodie (White)", "epic", { fill: "#f5f5f2", collar: BLUE, deco: rams(BLUE, GOLD) }],
+  ["rams_gold", "RAMS Hoodie (Gold)", "epic", { fill: GOLD, collar: BLUE, deco: rams(BLUE) }],
+  ["holo", "Holographic Hoodie", "legendary", { fill: "url(#hd_holo)", collar: "#fff", sleeve: "#d9b8ff", hood: "#9fe8ff", pocket: "#ffe8a8", defs: holo, deco: rams(BLUE) }],
+  ["sparkle", "Sparkle Hoodie", "legendary", { fill: "#2a1a5e", collar: "#fff7c2", pattern: glint("#fff7c2") + glint("#fff").replace(/M (\d+)/g, (m, x) => "M " + (+x + 23)) }],
+  ["gold_chrome", "Liquid Gold Hoodie", "legendary", { fill: "url(#hd_gold)", collar: "#fff7c2", sleeve: "#ffc82c", hood: "#ffd84a", pocket: "#e0a800",
+    defs: `<linearGradient id="hd_gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".4" stop-color="#ffc82c"/><stop offset=".7" stop-color="#b8860b"/><stop offset="1" stop-color="#fff3b0"/></linearGradient>`, deco: rams(BLUE) }],
+  ["aura", "Aura Hoodie", "mythic", { fill: "#3b1a7a", collar: "#e0d4ff", sleeve: "#4c2596",
+    over: (b) => `<path d="${b.torso}" fill="none" stroke="#a66bff" stroke-width="26" opacity=".35"/><path d="${b.torso}" fill="none" stroke="#e0d4ff" stroke-width="6" opacity=".7"/>` + glint("#e0d4ff"),
+    deco: rams("#e0d4ff") }],
+  ["galaxy", "Galaxy Hoodie", "mythic", { fill: "url(#hd_galaxy)", collar: "#fff", sleeve: "#2a0f5e", hood: "#2a0f5e", pocket: "#1a0f40",
+    defs: `<radialGradient id="hd_galaxy" cx=".4" cy=".4" r=".8"><stop offset="0" stop-color="#ff5ec4"/><stop offset=".35" stop-color="#6b4cff"/><stop offset=".7" stop-color="#1a0f40"/><stop offset="1" stop-color="#0b0820"/></radialGradient>`,
+    pattern: Array.from({ length: 40 }, (_, i) => `<circle cx="${(i * 97) % 300 + 106}" cy="${(i * 53) % 190 + 290}" r="${(i % 3) + 1.2}" fill="#fff" opacity="${0.5 + (i % 4) * 0.12}"/>`).join("") }],
+];
+for (const [k, n, r, d] of HOODIES) item(`shirt_hoodie_${k}`, n, "shirt", r, { design: d, cut: "hoodie" });
+
 // ---------- HEAD (~30), drawn in head space ----------
 const capArt = (c, bill = c, front = false) => `<path d="M 196 150 C 200 104, 312 104, 316 150 Z" fill="${c}" ${S}/>${front
   ? `<path d="M 196 150 C 210 168, 302 168, 316 150 C 300 160, 212 160, 196 150 Z" fill="${bill}" ${S}/>`
@@ -761,9 +796,10 @@ export function renderRam(look = {}, size = 512, t = null) {
   // arms: fleece underneath, then sleeves by cut
   const sleeveC = design?.sleeve || design?.fill;
   const armBase = (d) => `<path d="${d}" stroke="${OUT}" stroke-width="${body.arm + 14}" fill="none" stroke-linecap="round"/><path d="${d}" stroke="${fleece}" stroke-width="${body.arm}" fill="none" stroke-linecap="round"/>`;
+  const longCut = cut === "long" || cut === "hoodie";
   const sleeve = (full, upper) => !design || cut === "tank" ? ""
-    : `<path d="${cut === "long" ? full : upper}" stroke="${OUT}" stroke-width="${body.arm + 14}" fill="none" stroke-linecap="${cut === "long" ? "round" : "butt"}"/>
-       <path d="${cut === "long" ? full : upper}" stroke="${sleeveC}" stroke-width="${body.arm}" fill="none" stroke-linecap="${cut === "long" ? "round" : "butt"}"/>`;
+    : `<path d="${longCut ? full : upper}" stroke="${OUT}" stroke-width="${body.arm + 14}" fill="none" stroke-linecap="${longCut ? "round" : "butt"}"/>
+       <path d="${longCut ? full : upper}" stroke="${sleeveC}" stroke-width="${body.arm}" fill="none" stroke-linecap="${longCut ? "round" : "butt"}"/>`;
   const hands = [body.handL, body.handR].map(([x, y]) => uncanny
     ? `<path transform="translate(${x},${y})" d="M -12 -8 q -6 18 6 26 q 6 4 10 -2 q 4 6 10 2 q 6 -2 4 -12 q 4 -10 -8 -18 Z" fill="#e2bf98" stroke="#7a5634" stroke-width="2"/>`
     : `<circle cx="${x}" cy="${y}" r="${body.arm * 0.7 + 4}" fill="${faceC}" ${S}/>`);
@@ -785,7 +821,7 @@ export function renderRam(look = {}, size = 512, t = null) {
     torso = `<clipPath id="${id}"><path d="${body.torso}"/></clipPath><path d="${body.torso}" fill="${design.fill}"/>
       <g clip-path="url(#${id})">${design.pattern || ""}</g>${design.deco ? design.deco(decoBody) : ""}
       ${girl ? bust(body) : ""}<path d="${body.torso}" fill="none" ${S}/>
-      <path d="M 228 302 L 256 330 L 284 302" fill="${design.collar}" ${S}/>`;
+      ${cut === "hoodie" ? hoodieBits(design, body) : `<path d="M 228 302 L 256 330 L 284 302" fill="${design.collar}" ${S}/>`}${design.over ? design.over(body) : ""}`;
   } else {
     torso = `<path d="${body.torso}" fill="${fleece}" ${S}/>${body.skin || ""}`;
     if (girl) torso += sportsBra(body, id);
