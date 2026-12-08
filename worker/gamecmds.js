@@ -181,6 +181,10 @@ export async function gameCommand(i, env, ctx) {
     case "dena": {   // mods: settle the weekly "Is Dena on his phone?" bet
       const perms = BigInt(i.member?.permissions || 0);
       if (!((perms & 8n) || (perms & 32n) || (perms & (1n << 40n)))) return err("Only mods can call Dena's phone.");
+      if (i.data.options?.[0]?.value === "undo") {
+        const u = g.reopenCustom();
+        return err(u.error || `Bet #${u.prop.id} is open again and its crates went back. Settle it after the game.`);
+      }
       const on = i.data.options?.[0]?.value === "on";
       const r = await g.settleDena(on);
       if (r.error) return err(r.error);

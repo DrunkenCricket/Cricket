@@ -668,6 +668,7 @@ export class Game extends DurableObject {
     // keep one open copy per question and game (an earlier version could make two); refund nothing since dupes start empty
     for (const d of this.all("SELECT p.id FROM props p WHERE p.stat='custom' AND p.status='open' AND EXISTS (SELECT 1 FROM props q WHERE q.stat='custom' AND q.status='open' AND q.player=p.player AND q.event_id=p.event_id AND q.id<p.id) AND NOT EXISTS (SELECT 1 FROM entries e WHERE e.prop_id=p.id)"))
       this.sql.exec("UPDATE props SET status='cancelled' WHERE id=?", d.id);
+    if (!this.meta("fix:reopen37")) { this.reopenCustom(37); this.meta("fix:reopen37", Date.now()); }   // settled too early on Dec 8
     const day = g?.kick && new Date(g.kick - 8 * 3600_000).toISOString().slice(0, 10);   // game day in PT, same whichever feed found it
     if (g?.kick && !String(g.id).startsWith("slp"))   // real kickoff known now: move bets made from Sleeper's date-only schedule to it
       for (const p of this.all("SELECT id, closes FROM props WHERE stat='custom' AND status='open' AND event_id LIKE 'slp%'"))
@@ -682,6 +683,23 @@ export class Game extends DurableObject {
     const p = this.one("SELECT id FROM props WHERE stat='custom' AND player=? AND status='open' ORDER BY created DESC LIMIT 1", WEEKLY_QUESTIONS[0]);
     if (!p) return { error: "No open Dena phone bet right now." };
     return this.settleCustom(p.id, onPhone);
+  }
+
+  /** Undo a yes/no settle that came too early: take the crates back and open the bet again (only before its game starts). */
+  reopenCustom(propId) {
+    const p = propId ? this.one("SELECT * FROM props WHERE id=?", propId)
+      : this.one("SELECT * FROM props WHERE stat='custom' AND player=? AND status IN ('hit','miss') ORDER BY created DESC LIMIT 1", WEEKLY_QUESTIONS[0]);
+    if (!p || p.stat !== "custom") return { error: "No settled Dena bet to undo." };
+    if (p.status === "open") return { error: `Bet #${p.id} is already open.` };
+    if (p.closes <= Date.now()) return { error: `Bet #${p.id}'s game already started, so it stays settled.` };
+    const side = p.status === "hit" ? "yes" : "no";
+    for (const e of this.all("SELECT user_id, COALESCE(units,1) AS units FROM entries WHERE prop_id=? AND COALESCE(side,'yes')=?", p.id, side)) {
+      if (!this.one("SELECT 1 AS x FROM ledger WHERE key=?", `propwin:${p.id}:${e.user_id}`)) continue;
+      this.sql.exec("DELETE FROM ledger WHERE key=?", `propwin:${p.id}:${e.user_id}`);
+      this.sql.exec("UPDATE users SET crates = MAX(crates - ?, 0) WHERE id=?", e.units, e.user_id);
+    }
+    this.sql.exec("UPDATE props SET status='open', value=NULL WHERE id=?", p.id);
+    return { prop: { ...p, status: "open" } };
   }
 
   /** Mods settle a yes/no bet: "yes" pays the Yes side, "no" pays the No side. */

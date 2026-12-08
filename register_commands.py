@@ -59,7 +59,8 @@ COMMANDS = [
     {"name": "bet", "description": "Post 5 random prop bets. 20 RUTS to pick hits or misses; the right side wins a crate.", "type": 1, "contexts": [0]},
     {"name": "dena", "description": "Mods: settle this week's 'Is Dena on his phone?' bet", "type": 1, "contexts": [0],
      "options": [{"type": 3, "name": "phone", "description": "Was Dena on his phone?", "required": True, "choices": [
-         {"name": "ON - PHONE", "value": "on"}, {"name": "OFF - NO PHONE", "value": "off"}]}]},
+         {"name": "ON - PHONE", "value": "on"}, {"name": "OFF - NO PHONE", "value": "off"},
+         {"name": "UNDO - reopen the bet (settled too early)", "value": "undo"}]}]},
     {"name": "betrams", "description": "Post 5 random Rams prop bets. 20 RUTS to pick hits or misses; the right side wins a crate.", "type": 1, "contexts": [0]},
     {"name": "prop", "description": "Prop bets: post a random one, cancel yours, or check results", "type": 1, "contexts": [0],
      "options": [
