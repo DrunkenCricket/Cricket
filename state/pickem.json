@@ -1,209 +1,222 @@
 {
   "message_ids": [],
   "bot_message_ids": [
-    "1579864487463489597",
-    "1579864493775782014",
-    "1579864500050468905",
-    "1579864506413350924",
-    "1579864512604020838",
-    "1579864519553982576",
-    "1579864526185046157",
-    "1579864532518576260",
-    "1579864538629804183",
-    "1579864544916930581",
-    "1579864552621740163",
-    "1579864560138190879",
-    "1579864577246629909",
-    "1579864583445807286",
-    "1579864589842251897",
-    "1579864596834033786"
+    "1582543899111719082",
+    "1582543905243660361",
+    "1582543911572869342",
+    "1582543919076474913",
+    "1582543926764507259",
+    "1582543934121312390",
+    "1582543940434006075",
+    "1582543947182383115",
+    "1582543954325409907",
+    "1582543963091370095",
+    "1582543969714180219",
+    "1582543976488247458",
+    "1582543983148531876",
+    "1582543990497087519",
+    "1582543996675301397",
+    "1582544002773815337",
+    "1582544009417724165"
   ],
   "channel_id": "1567983033674498220",
   "polls": [
     {
-      "message_id": "1579864493775782014",
-      "event_id": "401873120",
-      "kick": "2026-12-13T13:25:00-08:00",
-      "game": "LAR @ SF",
+      "message_id": "1582543905243660361",
+      "event_id": "401873136",
+      "kick": "2026-12-20T13:25:00-08:00",
+      "game": "DAL @ LAR",
       "rams": true,
-      "weather": "\u2600\ufe0f 58\u00b0F",
+      "weather": "\ud83c\udfdf\ufe0f Dome",
       "answers": {
-        "1": "LAR",
-        "2": "SF"
+        "1": "DAL",
+        "2": "LAR"
       }
     },
     {
-      "message_id": "1579864500050468905",
-      "event_id": "401873109",
-      "kick": "2026-12-10T17:15:00-08:00",
-      "game": "MIN @ NE",
-      "rams": false,
-      "weather": "\u26c5 37\u00b0F",
-      "answers": {
-        "1": "MIN",
-        "2": "NE"
-      }
-    },
-    {
-      "message_id": "1579864506413350924",
-      "event_id": "401873119",
-      "kick": "2026-12-13T10:00:00-08:00",
-      "game": "KC @ CIN",
-      "rams": false,
-      "weather": "\ud83c\udf27\ufe0f 46\u00b0F \u00b7 74% rain",
-      "answers": {
-        "1": "KC",
-        "2": "CIN"
-      }
-    },
-    {
-      "message_id": "1579864512604020838",
-      "event_id": "401873110",
-      "kick": "2026-12-13T10:00:00-08:00",
-      "game": "ATL @ CLE",
-      "rams": false,
-      "weather": "\ud83c\udf27\ufe0f 47\u00b0F \u00b7 43% rain \u00b7 14 mph wind",
-      "answers": {
-        "1": "ATL",
-        "2": "CLE"
-      }
-    },
-    {
-      "message_id": "1579864519553982576",
-      "event_id": "401873117",
-      "kick": "2026-12-13T10:00:00-08:00",
-      "game": "TEN @ DET",
+      "message_id": "1582543911572869342",
+      "event_id": "401873124",
+      "kick": "2026-12-17T17:15:00-08:00",
+      "game": "SF @ LAC",
       "rams": false,
       "weather": "\ud83c\udfdf\ufe0f Dome",
       "answers": {
-        "1": "TEN",
-        "2": "DET"
+        "1": "SF",
+        "2": "LAC"
       }
     },
     {
-      "message_id": "1579864526185046157",
-      "event_id": "401873111",
-      "kick": "2026-12-13T10:00:00-08:00",
-      "game": "CHI @ MIA",
+      "message_id": "1582543919076474913",
+      "event_id": "401873125",
+      "kick": "2026-12-19T14:00:00-08:00",
+      "game": "SEA @ PHI",
       "rams": false,
-      "weather": "\u26c5 78\u00b0F \u00b7 17 mph wind",
+      "weather": "\u2600\ufe0f 40\u00b0F",
       "answers": {
-        "1": "CHI",
-        "2": "MIA"
-      }
-    },
-    {
-      "message_id": "1579864532518576260",
-      "event_id": "401873112",
-      "kick": "2026-12-13T10:00:00-08:00",
-      "game": "DEN @ NYJ",
-      "rams": false,
-      "weather": "\u2600\ufe0f 50\u00b0F",
-      "answers": {
-        "1": "DEN",
-        "2": "NYJ"
-      }
-    },
-    {
-      "message_id": "1579864538629804183",
-      "event_id": "401873114",
-      "kick": "2026-12-13T10:00:00-08:00",
-      "game": "IND @ PHI",
-      "rams": false,
-      "weather": "\u2600\ufe0f 53\u00b0F",
-      "answers": {
-        "1": "IND",
+        "1": "SEA",
         "2": "PHI"
       }
     },
     {
-      "message_id": "1579864544916930581",
-      "event_id": "401873113",
-      "kick": "2026-12-13T10:00:00-08:00",
-      "game": "HOU @ WSH",
+      "message_id": "1582543926764507259",
+      "event_id": "401873126",
+      "kick": "2026-12-19T17:20:00-08:00",
+      "game": "CHI @ BUF",
       "rams": false,
-      "weather": "\u2600\ufe0f 55\u00b0F",
+      "weather": "\u26c5 30\u00b0F",
       "answers": {
-        "1": "HOU",
-        "2": "WSH"
+        "1": "CHI",
+        "2": "BUF"
       }
     },
     {
-      "message_id": "1579864552621740163",
-      "event_id": "401873115",
-      "kick": "2026-12-13T10:00:00-08:00",
-      "game": "NO @ CAR",
+      "message_id": "1582543934121312390",
+      "event_id": "401873133",
+      "kick": "2026-12-20T10:00:00-08:00",
+      "game": "MIA @ GB",
       "rams": false,
-      "weather": "\u26c5 55\u00b0F",
+      "weather": "\u26c5 38\u00b0F \u00b7 21% rain",
       "answers": {
-        "1": "NO",
-        "2": "CAR"
-      }
-    },
-    {
-      "message_id": "1579864560138190879",
-      "event_id": "401873116",
-      "kick": "2026-12-13T10:00:00-08:00",
-      "game": "TB @ BAL",
-      "rams": false,
-      "weather": "\u26c5 54\u00b0F",
-      "answers": {
-        "1": "TB",
-        "2": "BAL"
-      }
-    },
-    {
-      "message_id": "1579864577246629909",
-      "event_id": "401873118",
-      "kick": "2026-12-13T13:05:00-08:00",
-      "game": "LAC @ LV",
-      "rams": false,
-      "weather": "\ud83c\udfdf\ufe0f Dome",
-      "answers": {
-        "1": "LAC",
-        "2": "LV"
-      }
-    },
-    {
-      "message_id": "1579864583445807286",
-      "event_id": "401873121",
-      "kick": "2026-12-13T13:25:00-08:00",
-      "game": "NYG @ SEA",
-      "rams": false,
-      "weather": "\u26c5 44\u00b0F \u00b7 33% rain",
-      "answers": {
-        "1": "NYG",
-        "2": "SEA"
-      }
-    },
-    {
-      "message_id": "1579864589842251897",
-      "event_id": "401873122",
-      "kick": "2026-12-13T17:20:00-08:00",
-      "game": "BUF @ GB",
-      "rams": false,
-      "weather": "Mostly cloudy",
-      "answers": {
-        "1": "BUF",
+        "1": "MIA",
         "2": "GB"
       }
     },
     {
-      "message_id": "1579864596834033786",
-      "event_id": "401873123",
-      "kick": "2026-12-14T17:15:00-08:00",
-      "game": "PIT @ JAX",
+      "message_id": "1582543940434006075",
+      "event_id": "401873131",
+      "kick": "2026-12-20T10:00:00-08:00",
+      "game": "IND @ TEN",
       "rams": false,
-      "weather": "\ud83c\udf27\ufe0f 68\u00b0F \u00b7 40% rain \u00b7 12 mph wind",
+      "weather": "\u2600\ufe0f 50\u00b0F",
       "answers": {
-        "1": "PIT",
-        "2": "JAX"
+        "1": "IND",
+        "2": "TEN"
+      }
+    },
+    {
+      "message_id": "1582543947182383115",
+      "event_id": "401873130",
+      "kick": "2026-12-20T10:00:00-08:00",
+      "game": "CLE @ NYG",
+      "rams": false,
+      "weather": "\u26c5 43\u00b0F",
+      "answers": {
+        "1": "CLE",
+        "2": "NYG"
+      }
+    },
+    {
+      "message_id": "1582543954325409907",
+      "event_id": "401873128",
+      "kick": "2026-12-20T10:00:00-08:00",
+      "game": "BAL @ PIT",
+      "rams": false,
+      "weather": "\u26c5 41\u00b0F",
+      "answers": {
+        "1": "BAL",
+        "2": "PIT"
+      }
+    },
+    {
+      "message_id": "1582543963091370095",
+      "event_id": "401873134",
+      "kick": "2026-12-20T10:00:00-08:00",
+      "game": "NO @ TB",
+      "rams": false,
+      "weather": "\u26c5 61\u00b0F",
+      "answers": {
+        "1": "NO",
+        "2": "TB"
+      }
+    },
+    {
+      "message_id": "1582543969714180219",
+      "event_id": "401873127",
+      "kick": "2026-12-20T10:00:00-08:00",
+      "game": "ATL @ WSH",
+      "rams": false,
+      "weather": "\u2600\ufe0f 45\u00b0F",
+      "answers": {
+        "1": "ATL",
+        "2": "WSH"
+      }
+    },
+    {
+      "message_id": "1582543976488247458",
+      "event_id": "401873129",
+      "kick": "2026-12-20T10:00:00-08:00",
+      "game": "CIN @ CAR",
+      "rams": false,
+      "weather": "\u2600\ufe0f 50\u00b0F",
+      "answers": {
+        "1": "CIN",
+        "2": "CAR"
+      }
+    },
+    {
+      "message_id": "1582543983148531876",
+      "event_id": "401873132",
+      "kick": "2026-12-20T10:00:00-08:00",
+      "game": "JAX @ HOU",
+      "rams": false,
+      "weather": "\ud83c\udfdf\ufe0f Dome",
+      "answers": {
+        "1": "JAX",
+        "2": "HOU"
+      }
+    },
+    {
+      "message_id": "1582543990497087519",
+      "event_id": "401873135",
+      "kick": "2026-12-20T13:05:00-08:00",
+      "game": "NYJ @ ARI",
+      "rams": false,
+      "weather": "\ud83c\udfdf\ufe0f Dome",
+      "answers": {
+        "1": "NYJ",
+        "2": "ARI"
+      }
+    },
+    {
+      "message_id": "1582543996675301397",
+      "event_id": "401873137",
+      "kick": "2026-12-20T13:25:00-08:00",
+      "game": "DEN @ LV",
+      "rams": false,
+      "weather": "\ud83c\udfdf\ufe0f Dome",
+      "answers": {
+        "1": "DEN",
+        "2": "LV"
+      }
+    },
+    {
+      "message_id": "1582544002773815337",
+      "event_id": "401873138",
+      "kick": "2026-12-20T17:20:00-08:00",
+      "game": "DET @ MIN",
+      "rams": false,
+      "weather": "\ud83c\udfdf\ufe0f Dome",
+      "answers": {
+        "1": "DET",
+        "2": "MIN"
+      }
+    },
+    {
+      "message_id": "1582544009417724165",
+      "event_id": "401873139",
+      "kick": "2026-12-21T17:15:00-08:00",
+      "game": "NE @ KC",
+      "rams": false,
+      "weather": "\u26c5 55\u00b0F \u00b7 18 mph wind",
+      "answers": {
+        "1": "NE",
+        "2": "KC"
       }
     }
   ],
-  "week": 14,
-  "label": "Week 14",
+  "week": 15,
+  "label": "Week 15",
   "season": 2026,
-  "week_start": "2026-12-08",
-  "posted": "2026-12-08T06:15-08:00"
+  "week_start": "2026-12-15",
+  "posted": "2026-12-15T15:42-08:00"
 }
