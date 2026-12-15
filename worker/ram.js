@@ -126,13 +126,16 @@ for (const [k, n, r, defs] of FLEECE_PATTERNS) item(`fleece_${k}`, `${n} Fleece`
 
 // ---------- HORNS: 6 shapes x 5 finishes = 30 ----------
 const HORN_PATHS = {
-  curl: "M 205 168 C 150 96, 54 118, 54 204 C 54 268, 124 298, 156 258 C 180 228, 156 192, 124 204",
+  // St. Louis-style ram's horn: back over the ear, around, and forward to a point at the cheek
+  curl: "M 205 168 C 150 96, 54 118, 54 204 C 54 268, 124 298, 156 258 C 176 232, 166 200, 136 196",
   small: "M 200 166 C 168 126, 112 136, 112 184 C 112 220, 152 232, 166 208 C 176 192, 162 178, 148 184",
-  sweep: "M 204 164 C 170 110, 110 80, 40 96 C 70 110, 96 120, 120 150",
+  // out and back, then the hook runs back into the side of the head so the horn stays attached
+  sweep: "M 222 190 C 204 140, 158 104, 106 98 C 70 94, 44 108, 34 136",
   goat: "M 214 158 C 200 110, 186 70, 150 40",
   devil: "M 206 160 C 196 130, 182 112, 168 96",
   spiral: "M 214 156 C 210 110, 180 70, 196 40 C 206 24, 226 34, 218 52",
 };
+const CLASSIC_CURL = "M 205 168 C 150 96, 54 118, 54 204 C 54 268, 124 298, 156 258 C 180 228, 156 192, 124 204";
 const HORN_W = { curl: 42, small: 32, sweep: 34, goat: 26, devil: 22, spiral: 26 };
 const HORN_SHAPE_NAMES = { curl: "Big Curl", small: "Lil Curl", sweep: "Sweepback", goat: "Goat Spike", devil: "Devil", spiral: "Corkscrew" };
 const HORN_FINISHES = [
@@ -143,8 +146,9 @@ const HORN_FINISHES = [
 for (const shape of Object.keys(HORN_PATHS)) {
   for (const [fk, fname, color, ridge, rarity] of HORN_FINISHES) {
     const id = `horns_${shape}${fk === "natural" ? "" : "_" + fk}`;
-    item(id, `${fname ? fname + " " : ""}${HORN_SHAPE_NAMES[shape]} Horns`, "horns", shape === "curl" && fk === "natural" ? "common" : rarity,
-      { shape, color, ridge, fire: fk === "fire" });
+    const classic = shape === "curl" && fk === "natural";   // the starter horn keeps its round, cute end
+    item(id, classic ? "Classic Curl Horns" : `${fname ? fname + " " : ""}${HORN_SHAPE_NAMES[shape]} Horns`, "horns", classic ? "common" : rarity,
+      { shape, color, ridge, fire: fk === "fire", classic, path: classic ? CLASSIC_CURL : undefined });
   }
 }
 // Sharpened horns: same shapes, but the end tapers to a point along the horn's last direction.
@@ -154,9 +158,11 @@ const POINT_FINISHES = [
 ];
 // Curled shapes get a tail that sweeps out so the point actually shows.
 const SHARP_PATHS = {
-  curl: "M 205 168 C 150 96, 54 118, 54 204 C 52 246, 66 276, 92 300",
+  // LA Rams-style horn: a crescent sweeping back over the ear, thick through the middle, to a sharp tip
+  curl: "M 210 176 C 140 76, 26 104, 36 214 C 42 268, 84 302, 132 318",
   small: "M 200 166 C 168 126, 112 136, 112 184 C 110 212, 118 232, 136 250",
   spiral: "M 214 156 C 206 112, 184 76, 190 28",
+  sweep: "M 222 190 C 200 140, 140 102, 30 86",
 };
 const SHARP_NAMES = { curl: "Big Curl", small: "Lil Curl", sweep: "Blade", goat: "Spike", devil: "Devil", spiral: "Drill" };
 for (const shape of Object.keys(HORN_PATHS)) {
@@ -176,15 +182,64 @@ function hornTip(d, w, grow) {
   const f = (v) => v.toFixed(1);
   return `M ${f(bx + px * half)} ${f(by + py * half)} L ${f(x + ux * len)} ${f(y + uy * len)} L ${f(bx - px * half)} ${f(by - py * half)} Z`;
 }
+// Horns are drawn as filled, tapering shapes along a centerline: outline, shaded underside,
+// a highlight along the top edge, and growth rings across the horn, so none read as a plain arc.
+function bezPts(d, per = 28) {
+  const n = d.match(/-?[\d.]+/g).map(Number), pts = [[n[0], n[1]]];
+  for (let i = 2; i + 5 < n.length; i += 6) {
+    const [x0, y0] = pts[pts.length - 1], [x1, y1, x2, y2, x3, y3] = n.slice(i, i + 6);
+    for (let k = 1; k <= per; k++) {
+      const t = k / per, u = 1 - t;
+      pts.push([u * u * u * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3, u * u * u * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3]);
+    }
+  }
+  return pts;
+}
+// width along the horn, s = 0 at the head, 1 at the tip (function declarations: item getters run early)
+function hornProfile(kind, s) {
+  if (kind === "point") return (1 - Math.pow(s, 2.6)) * (1 - 0.15 * s);
+  if (kind === "crescent") return (0.8 + 0.55 * Math.sin(Math.PI * Math.min(1, s * 1.1))) * (1 - Math.pow(s, 1.8));
+  if (kind === "sweep") return (1 - Math.pow(s, 2.2)) * (1 - 0.25 * s);
+  return 1 - 0.42 * s;
+}
+function hornShape(d, W, profile, c, ridge, fire) {
+  const P = bezPts(d), n = P.length, f = (v) => v.toFixed(1);
+  const L = [0]; for (let i = 1; i < n; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  const tot = L[n - 1] || 1;
+  const nrm = (i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [-dy / l, dx / l]; };
+  const side = (k) => P.map((p, i) => { const w = W * profile(L[i] / tot) / 2, [nx, ny] = nrm(i); return [p[0] + nx * w * k, p[1] + ny * w * k]; });
+  const A = side(1), B = side(-1);
+  const poly = (pts) => "M " + pts.map((q) => f(q[0]) + " " + f(q[1])).join(" L ") + " Z";
+  // blunt ends get a rounded cap instead of a flat cut
+  const endW = W * profile(1) / 2, cap = [];
+  if (endW > 2) {
+    const e = P[n - 1], [nx, ny] = nrm(n - 1);
+    for (let k = 1; k < 8; k++) { const a = Math.PI * k / 8, ca = Math.cos(a), sa = Math.sin(a);
+      cap.push([e[0] + (nx * ca + ny * sa) * endW, e[1] + (ny * ca - nx * sa) * endW]); }
+  }
+  const outline = poly([...A, ...cap, ...B.reverse()]); B.reverse();
+  const under = poly([...P, ...B.slice().reverse()]);   // the shaded half
+  const hiPts = P.map((p, i) => [p[0] * 0.45 + A[i][0] * 0.55, p[1] * 0.45 + A[i][1] * 0.55]).slice(2, Math.floor(n * 0.85));
+  const rings = [];
+  for (let i = 4; i < n - 3; i += 5) {
+    const s = L[i] / tot; if (s > 0.93) break;
+    const [nx, ny] = nrm(i), w = W * profile(s) / 2 * 0.92, bow = Math.min(6, w * 0.35);
+    const tx = ny, ty = -nx;   // along the horn, so each ring bows toward the tip
+    rings.push(`M ${f(P[i][0] + nx * w)} ${f(P[i][1] + ny * w)} Q ${f(P[i][0] - tx * bow)} ${f(P[i][1] - ty * bow)} ${f(P[i][0] - nx * w)} ${f(P[i][1] - ny * w)}`);
+  }
+  return `<path d="${outline}" fill="${c}" stroke="${OUT}" stroke-width="7" stroke-linejoin="round"/>
+    <path d="${under}" fill="${ridge}" opacity=".38"/>
+    <path d="${rings.join(" ")}" fill="none" stroke="${ridge}" stroke-width="2.6" stroke-linecap="round" opacity=".75"/>
+    ${hiPts.length > 1 ? `<path d="M ${hiPts.map((q) => f(q[0]) + " " + f(q[1])).join(" L ")}" fill="none" stroke="#fff" stroke-width="${Math.max(2, W * 0.09).toFixed(1)}" stroke-linecap="round" opacity=".38"/>` : ""}
+    ${fire ? `<path d="M ${P.slice(0, Math.floor(n * 0.9)).map((q) => f(q[0]) + " " + f(q[1])).join(" L ")}" fill="none" stroke="#ffe14d" stroke-width="${(W / 4).toFixed(1)}" stroke-linecap="round" opacity=".75"/>` : ""}
+    <path d="${outline}" fill="none" stroke="${OUT}" stroke-width="5" stroke-linejoin="round"/>`;
+}
 function hornLayer(h = ITEMS.horns_curl) {
   if (h.art) return h.art;   // custom horns (antlers, candy canes)
-  const d = h.path || HORN_PATHS[h.shape], w = HORN_W[h.shape], cap = h.point ? "butt" : "round";
-  const one = `<path d="${d}" fill="none" stroke="${OUT}" stroke-width="${w + 15}" stroke-linecap="${cap}"/>
-    ${h.point ? `<path d="${hornTip(d, w, 15)}" fill="${OUT}"/>` : ""}
-    <path d="${d}" fill="none" stroke="${h.color}" stroke-width="${w}" stroke-linecap="${cap}"/>
-    ${h.point ? `<path d="${hornTip(d, w, 0)}" fill="${h.color}"/>` : ""}
-    <path d="${d}" fill="none" stroke="${h.ridge}" stroke-opacity=".45" stroke-width="${w}" stroke-dasharray="5 14"/>
-    ${h.fire ? `<path d="${d}" fill="none" stroke="#ffe14d" stroke-width="${w / 3}" stroke-linecap="round" opacity=".8"/>` : ""}`;
+  const d = h.path || HORN_PATHS[h.shape], W = HORN_W[h.shape] * (h.shape === "curl" ? 1.4 : h.shape === "sweep" ? 1.75 : 1.25);
+  const kind = h.point ? (h.shape === "curl" ? "crescent" : "point") : h.shape === "curl" ? (h.classic ? "blunt" : "point") : h.shape === "sweep" ? "sweep" : "blunt";
+  const profile = (t) => hornProfile(kind, t);
+  const one = hornShape(d, W, profile, h.color, h.ridge, h.fire);
   return one + mirror(one);
 }
 
@@ -462,7 +517,48 @@ const pads = (c, trim) => (b) => b.shoulders.map(([x, y], i) => {
 }).join("");
 const gloves = (c) => (b) => [b.handL, b.handR].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${b.arm * 0.7 + 6}" fill="${c}" ${S}/>`).join("");
 const bands = (c) => (b) => [b.handL, b.handR].map(([x, y]) => `<rect x="${x - b.arm / 2 - 4}" y="${y - 30}" width="${b.arm + 8}" height="12" rx="4" fill="${c}" ${S6}/>`).join("");
-const wings = (c, tip) => `<path d="M 200 330 C 120 250, 40 280, 30 200 C 90 230, 120 210, 150 260 C 120 230, 70 250, 60 300 C 120 300, 160 340, 200 360 Z" fill="${c}" ${S}/>${mirror(`<path d="M 200 330 C 120 250, 40 280, 30 200 C 90 230, 120 210, 150 260 C 120 230, 70 250, 60 300 C 120 300, 160 340, 200 360 Z" fill="${c}" ${S}/>`)}${tip || ""}`;
+// Bird wings: a feathered arm with scalloped coverts, long primaries fanning out from the wrist,
+// and secondaries along the forearm. One wing is drawn, then mirrored. c = feathers, tip = extra art on top.
+function feather(x, y, ang, len, wid, c, shade) {
+  const f = (v) => v.toFixed(1);
+  return `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(ang)})"><path d="M 0 0 C ${f(wid)} ${f(-len * 0.25)}, ${f(wid * 0.9)} ${f(-len * 0.8)}, 0 ${f(-len)} C ${f(-wid * 0.9)} ${f(-len * 0.8)}, ${f(-wid)} ${f(-len * 0.25)}, 0 0 Z" fill="${c}" stroke="${OUT}" stroke-width="5" stroke-linejoin="round"/>`
+    + `<path d="M 0 -4 L 0 ${f(-len * 0.88)}" stroke="${shade}" stroke-width="2.2" stroke-linecap="round" opacity=".8"/>`
+    + `<path d="M ${f(-wid * 0.55)} ${f(-len * 0.3)} L 0 ${f(-len * 0.42)} M ${f(-wid * 0.5)} ${f(-len * 0.55)} L 0 ${f(-len * 0.65)}" stroke="${shade}" stroke-width="1.6" opacity=".45"/></g>`;
+}
+function birdWing(c, shade) {
+  let w = `<path d="M 212 330 C 170 280, 110 220, 40 168 C 20 214, 34 268, 70 312 C 110 358, 170 380, 210 362 Z" fill="${c}" stroke="${OUT}" stroke-width="6" stroke-linejoin="round"/><path d="M 212 330 C 170 280, 110 220, 40 168 C 20 214, 34 268, 70 312 C 110 358, 170 380, 210 362 Z" fill="${shade}" opacity=".35"/>`;
+  // primaries: from the wrist area out past the tip, longest on the outside
+  for (let i = 0; i < 6; i++) {
+    const t = i / 5, x = 128 - t * 66, y = 236 - t * 50;
+    w += feather(x, y, -14 - i * 9, 104 + i * 8, 24, c, shade);
+  }
+  // secondaries: along the forearm, pointing down and out
+  for (let i = 0; i < 8; i++) {
+    const t = i / 7, x = 204 - t * 80, y = 340 - t * 104;
+    w += feather(x, y, -170 + i * 7, 90 + i * 4, 25, c, shade);
+  }
+  // the arm with scalloped covert feathers along it
+  const arm = "M 214 322 C 186 290, 150 250, 120 226 C 96 206, 70 190, 44 178 C 70 214, 110 240, 150 280 C 172 302, 192 330, 206 352 Z";
+  w += `<path d="${arm}" fill="${c}" stroke="${OUT}" stroke-width="6" stroke-linejoin="round"/>`;
+  const sc = [];
+  for (let i = 0; i < 7; i++) { const t = i / 6, x = 204 - t * 140, y = 336 - t * 136; sc.push(`M ${(x + 12).toFixed(1)} ${(y + 6).toFixed(1)} q -10 16 -24 6`); }
+  w += `<path d="${sc.join(" ")}" fill="none" stroke="${shade}" stroke-width="3" stroke-linecap="round" opacity=".7"/>`;
+  w += `<path d="M 208 326 C 180 294, 146 256, 118 232 C 94 212, 70 196, 50 184" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".35"/>`;
+  return w;
+}
+// Devil wings stay leathery: bones and a scalloped membrane (like the bat wings), in their own color.
+function leatherWing(c, bone) {
+  return `<path d="M 206 332 C 180 290, 140 236, 112 214 L 22 172 Q 50 222, 34 266 Q 74 278, 62 326 Q 118 318, 140 376 Q 176 352, 206 364 Z" fill="${c}" stroke="${OUT}" stroke-width="7" stroke-linejoin="round"/>
+    <path d="M 206 332 C 180 290, 140 236, 112 214" fill="none" stroke="${bone}" stroke-width="7" stroke-linecap="round"/>
+    <path d="M 112 214 L 24 174 M 112 214 L 36 264 M 112 214 L 64 324 M 112 214 L 140 374" fill="none" stroke="${bone}" stroke-width="4" stroke-linecap="round"/>
+    <path d="M 112 214 q -6 -14 4 -22" fill="none" stroke="${OUT}" stroke-width="5" stroke-linecap="round"/>`;
+}
+const WING_SHADE = { "#fff": "#b9c3d6", "#ffffff": "#b9c3d6", "#ffc82c": "#b8860b", "#fff7e0": "#d6c08a", "#ffe27a": "#c99a00" };
+const shadeOf = (c) => WING_SHADE[c.toLowerCase()] || "#00000066";
+const wings = (c, tip, leather) => {
+  const one = leather ? leatherWing(c, "#3a0a0a") : `<g transform="translate(212 330) scale(.8) translate(-212 -330)">${birdWing(c, shadeOf(c))}</g>`;   // sized to stay inside the frame
+  return one + mirror(one) + (tip || "");
+};
 const GEAR = [
   ["pads_blue", "Blue Shoulder Pads", "common", { fn: pads(BLUE, GOLD) }], ["pads_gold", "Gold Shoulder Pads", "rare", { fn: pads("#ffc82c", BLUE) }],
   ["pads_white", "White Shoulder Pads", "common", { fn: pads("#f5f5f2", BLUE) }], ["pads_black", "Black Shoulder Pads", "common", { fn: pads("#222", "#9aa3b2") }],
@@ -478,7 +574,7 @@ const GEAR = [
   ["elbow", "Arm Sleeve", "common", { fn: (b) => `<path d="${b.armR}" stroke="#222" stroke-width="${b.arm - 2}" fill="none" stroke-dasharray="1 0" stroke-linecap="round" opacity=".85"/>` }],
   ["backpack", "Backpack", "common", { behind: `<rect x="176" y="296" width="160" height="120" rx="30" fill="#e5484d" ${S}/>` }],
   ["jetpack", "Jetpack", "legendary", { behind: `<rect x="170" y="290" width="70" height="120" rx="20" fill="#9aa3b2" ${S}/><rect x="272" y="290" width="70" height="120" rx="20" fill="#9aa3b2" ${S}/><path d="M 190 410 L 205 470 L 220 410 Z M 292 410 L 307 470 L 322 410 Z" fill="#ff6a1a"/>` }],
-  ["wings_angel", "Angel Wings", "legendary", { behind: wings("#fff") }], ["wings_devil", "Devil Wings", "epic", { behind: wings("#7a1a1a") }],
+  ["wings_angel", "Angel Wings", "legendary", { behind: wings("#fff") }], ["wings_devil", "Devil Wings", "epic", { behind: wings("#7a1a1a", "", true) }],
   ["wings_gold", "Golden Wings", "mythic", { behind: wings("#ffc82c") }],
   ["tail_bow", "Tail Bow", "common", { behind: `<path d="M 330 400 C 370 400, 380 380, 372 366" stroke="${OUT}" stroke-width="20" fill="none" stroke-linecap="round"/><path d="M 360 372 L 346 358 L 374 356 Z M 360 372 L 388 382 L 374 356 Z" fill="#ff6fae" ${S6}/>` }],
   ["aura_gold", "Champion Aura", "legendary", { behind: `<circle cx="256" cy="280" r="220" fill="#ffd400" opacity=".18"/><circle cx="256" cy="280" r="186" fill="none" stroke="#ffd400" stroke-width="10" stroke-dasharray="2 22" stroke-linecap="round"/>` }],
