@@ -7,7 +7,7 @@ import { BRACKET_COST, MAX_BRACKETS } from "./bracket.js";
 
 const SITE = "https://rams-bot.ramsherd.workers.dev";
 const GOLD = 0xffa300;
-export const GAME_COMMANDS = new Set(["points", "crate", "inventory", "equip", "unequip", "body", "ram", "prop", "ruts", "fight", "locker", "lockeroom", "lockerroom", "giveruts", "moments", "herdcommands", "bet", "betrams", "dena", "skin", "bingo", "bracket"]);
+export const GAME_COMMANDS = new Set(["points", "crate", "inventory", "equip", "unequip", "body", "ram", "prop", "ruts", "fight", "locker", "lockeroom", "lockerroom", "giveruts", "moments", "herdcommands", "bet", "betrams", "dena", "skin", "bingo", "bingo-add", "bingo-mark", "bracket"]);
 
 const game = (env) => env.GAME.get(env.GAME.idFromName("main"));
 const who = (i) => i.member?.user || i.user;
@@ -17,6 +17,8 @@ const msg = (data, ephemeral = false) => ({ type: 4, data: { ...data, flags: eph
 // Discord can't show SVG, so a free image proxy (wsrv.nl) turns the ram into a PNG.
 export const png = (svgUrl, w = 512) => `https://wsrv.nl/?url=${encodeURIComponent(svgUrl)}&output=png&w=${w}`;
 const err = (text) => msg({ content: text }, true);
+// Discord hides mod commands from everyone else; check here too (Administrator, Manage Server or Timeout Members).
+const modOnly = (i) => !!(BigInt(i.member?.permissions || 0) & (8n | 32n | (1n << 40n)));
 const color = (it) => RARITY[it.rarity]?.color ?? 0xff4fd8;
 const rarityName = (it) => RARITY[it.rarity]?.label || "SECRET";
 
@@ -113,6 +115,21 @@ export async function gameCommand(i, env, ctx) {
         components: [{ type: 1, components: [{ type: 2, style: 5, url: link, label: "Open my Bingo card", emoji: { name: "🎱" } }] }] }, true);
     }
 
+    case "bingo-add": {
+      if (!modOnly(i)) return err("Only mods can add bingo squares.");
+      const r = await g.bingoAdd(opt(i, "square"), uid);
+      if (r.error) return err(r.error);
+      return msg({ content: `🎱 New Rams Bingo square this week: **${r.label}**\nIt can land on any Rams card drawn or re-rolled from now until kickoff. Cards already drawn don't change.` });
+    }
+    case "bingo-mark": {
+      if (!modOnly(i)) return err("Only mods can mark bingo squares.");
+      const undo = opt(i, "undo") === true, r = await g.bingoMark(opt(i, "square"), undo);
+      if (r.error) return err(r.error);
+      const on = `It's on ${r.cards} card${r.cards === 1 ? "" : "s"}.`;
+      return msg({ content: undo ? `↩️ Bingo square unmarked: **${r.label}**. ${on}${r.late ? " Any bingo it already paid stays paid." : ""}`
+        : `✅ Bingo square hit: **${r.label}**. ${on} It counts toward bingos in 5 minutes.` });
+    }
+
     case "herdcommands": {
       const line = (c, d) => `\`${c}\` ${d}`;
       return msg({ embeds: [{
@@ -125,7 +142,7 @@ export async function gameCommand(i, env, ctx) {
           { name: "🎲 Bets & fights", value: [line("/betrams", "post 5 random Rams player bets"), line("/bet", `post 5 random player bets: ${PROP_COST} RUTS to pick hits or misses, the right side wins a crate (on the website, stack up to 10x: a crate per ${PROP_COST} RUTS)`), line("/prop cancel", "cancel a bet you posted"),
             line("/prop check", "settle finished bets now"), line("/fight", `challenge a ram: ${FIGHT_STAKE} RUTS each, winner takes all`)].join("\n") },
           { name: "🎱 Bingo", value: line("/bingo", `your Rams Bingo card for the game week: re-roll until kickoff, it marks itself live, any bingo pays ${BINGO_CRATES} crates, a blackout ${BLACKOUT_CRATES}`) },
-          { name: "🛡️ Mods", value: [line("/giveruts", "give RUTS to one person or everyone"), line("/moments", "field shows on the website: !TD !flag !refsplan !int !fumble !itsgood !tutu")].join("\n") },
+          { name: "🛡️ Mods", value: [line("/giveruts", "give RUTS to one person or everyone"), line("/bingo-add", "add a square to this week's Rams Bingo, before kickoff"), line("/bingo-mark", "mark an added square when it happens"), line("/moments", "field shows on the website: !TD !flag !refsplan !int !fumble !itsgood !tutu")].join("\n") },
           { name: "🌐 Website", value: `[Herd, Locker Room, Pick'em, Bingo, Bets & Fights](${SITE})` },
         ],
       }] });
@@ -321,6 +338,11 @@ export async function gameButton(i, env, ctx) {
 export async function gameAutocomplete(i, env) {
   const g = game(env), uid = who(i).id;
   const focus = (i.data.options || []).find((o) => o.focused)?.value?.toLowerCase() || "";
+  if (i.data.name === "bingo-mark") {
+    const list = modOnly(i) ? await g.bingoCustomList() : [];
+    return { type: 8, data: { choices: list.filter((s) => s.label.toLowerCase().includes(focus)).slice(0, 25)
+      .map((s) => ({ name: (s.marked ? "✅ " : "") + s.label, value: s.id })) } };
+  }
   const mine = await g.inventory(uid);
   const starters = Object.values(ITEMS).filter((it) => it.starter);
   const choices = [...starters, ...mine].filter((it) => it.name.toLowerCase().includes(focus)).slice(0, 25)

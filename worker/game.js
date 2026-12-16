@@ -16,6 +16,7 @@ import { lockerUser } from "./auth.js";
 import { COMMON, propSquares, hitsFor, playerHits, bingos, explain } from "./bingo.js";
 import { BRACKET_COST, MAX_BRACKETS, seasonOf, fetchField, fetchSeason, fieldFor, cleanGames, cleanPicks, awards, sumAwards, actualPicks, DIVS, computeSeeds, bracketSVG, cleanScores, teamRates } from "./bracket.js";
 export const CONFIRM_MS = 5 * 60_000;   // a mark counts toward bingos once it has held up for 5 minutes
+const MAX_CUSTOM = 25, MAX_SQUARE = 60;   // squares mods can add per week (Discord lists 25 at most), and their length
 export const BINGO_CRATES = 5, BLACKOUT_CRATES = 10;   // a blackout (every square) is 10 crates total, not 10 on top
 
 export const PICK_POINTS = 10, VOTE_POINTS = 5, CRATE_COST = 60, PROP_COST = 20, FIGHT_STAKE = 50, MAX_UNITS = 10;
@@ -886,8 +887,9 @@ export class Game extends DurableObject {
   async bingoPool(g) {
     // Player squares = every prop bet for this game, both teams: Sleeper's live projections, the same lines /bet uses,
     // plus any bets already posted on the game. Saved once the first card is drawn, so every card shares one pool.
-    const saved = this.meta("bingoPool2:" + g.id);
-    if (saved) return JSON.parse(saved);
+    // Squares mods added with /bingo-add sit on top of the saved pool.
+    const saved = this.meta("bingoPool2:" + g.id), custom = this.bingoCustom(g.id);
+    if (saved) return [...JSON.parse(saved), ...custom];
     let players = [];
     try {
       const { proj } = await this.sleeper();
@@ -897,7 +899,55 @@ export class Game extends DurableObject {
     } catch (e) { console.log("bingo sleeper", e); }
     const pool = [...COMMON.map((c) => ({ id: c.id, label: c.label })), ...players];
     if (players.length) this.meta("bingoPool2:" + g.id, JSON.stringify(pool));   // without Sleeper, try again next time
-    return pool;
+    return [...pool, ...custom];
+  }
+  // ---------- mod squares (/bingo-add, /bingo-mark): Rams card only, this game week only ----------
+  // ESPN can't judge these, so the live checker never touches them. A mod's mark follows the same rules as any
+  // other: it counts after CONFIRM_MS, which is also the window to undo a wrong one before it pays.
+  bingoCustom(gid) { return JSON.parse(this.meta("bingoCustom:" + gid) || "[]"); }
+  async bingoAdd(text, by) {
+    const g = await this.bingoGame();
+    if (!g) return { error: "No Rams game on the schedule." };
+    if (Date.now() >= g.kick) return { error: "This week's Rams cards locked at kickoff. Add squares for the next game after Tuesday 6 AM PT." };
+    const label = String(text ?? "").replace(/[\u0000-\u001f<>"`]/g, "").replace(/konata(\s+mump?field)?|mump?field/gi, (m) => shown(m)).replace(/\s+/g, " ").trim();
+    if (label.length < 3 || label.length > MAX_SQUARE) return { error: `A square needs 3 to ${MAX_SQUARE} characters.` };
+    const list = this.bingoCustom(g.id), key = (s) => s.toLowerCase().replace(/[^a-z0-9+]/g, "");
+    if (list.length >= MAX_CUSTOM) return { error: `That's the limit: ${MAX_CUSTOM} added squares a week.` };
+    const taken = [...COMMON, ...JSON.parse(this.meta("bingoPool2:" + g.id) || "[]"), ...list].find((s) => key(s.label) === key(label));
+    if (taken) return { error: `**${taken.label}** is already in this week's pool.` };
+    list.push({ id: "c:" + (list.length + 1), label, custom: true, by });
+    this.meta("bingoCustom:" + g.id, JSON.stringify(list));
+    return { label, count: list.length, game: g };
+  }
+  /** This week's added squares and which are marked (for autocomplete). */
+  async bingoCustomList() {
+    const g = await this.bingoGame();
+    if (!g) return [];
+    const hits = JSON.parse(this.meta("bingoHits:" + g.id) || "{}");
+    return this.bingoCustom(g.id).map((s) => ({ id: s.id, label: s.label, marked: !!hits[s.id] }));
+  }
+  async bingoMark(pick, undo) {
+    const g = await this.bingoGame();
+    if (!g) return { error: "No Rams game on the schedule." };
+    const list = this.bingoCustom(g.id), want = String(pick ?? "").trim().toLowerCase();
+    if (!list.length) return { error: "Nobody has added a square this week. Use **/bingo-add** before kickoff." };
+    const sq = list.find((s) => s.id === want) || list.find((s) => s.label.toLowerCase() === want);
+    if (!sq) return { error: "Pick one of this week's added squares from the list." };
+    if (Date.now() < g.kick) return { error: "Marking opens at kickoff, when the cards lock." };   // else people could re-roll into it
+    const hits = JSON.parse(this.meta("bingoHits:" + g.id) || "{}");
+    if (undo ? !hits[sq.id] : hits[sq.id]) return { error: `**${sq.label}** ${undo ? "isn't marked" : "is already marked"}.` };
+    const cards = this.all("SELECT card FROM bingo WHERE event_id=?", g.id).filter((r) => JSON.parse(r.card).includes(sq.id)).length;
+    if (undo) {
+      const late = Date.now() - hits[sq.id] >= CONFIRM_MS;
+      delete hits[sq.id];
+      this.sql.exec("DELETE FROM meta WHERE k=?", "bingoLocked:" + g.id + ":" + sq.id);
+      this.meta("bingoHits:" + g.id, JSON.stringify(hits));
+      return { label: sq.label, cards, late };
+    }
+    hits[sq.id] = Date.now();
+    this.meta("bingoHits:" + g.id, JSON.stringify(hits));
+    this.meta("bingoDue:" + g.id, hits[sq.id] + CONFIRM_MS);   // pay out then, even if the game is already final
+    return { label: sq.label, cards };
   }
   // Rest of NFL card: prop squares only, every other game in the Rams' game week. Locks at the first of those kickoffs.
   async bingoPoolNfl(g) {
@@ -1008,12 +1058,16 @@ export class Game extends DurableObject {
   async bingoUpdate() {
     const g = JSON.parse(this.meta("bingoGame") || "null");
     if (!g) return;
+    // A mod's mark finished its 5 minutes: pay any bingo it made (the checks below stop once the game is final)
+    const due = Number(this.meta("bingoDue:" + g.id) || 0);
+    if (due && Date.now() >= due) { this.payBingos(g.id, g.name); this.meta("bingoDue:" + g.id, 0); }
     // Rams card
     if (Date.now() >= g.kick - 5 * 60_000 && this.meta("bingoState:" + g.id) !== "post" && this.one("SELECT 1 AS x FROM bingo WHERE event_id=? LIMIT 1", g.id)) {
       const res = await fetch(`${ESPN}/summary?event=${g.id}`, { cf: { cacheTtl: 30 } });
       if (res.ok) {
-        const { hits, state } = hitsFor(await res.json(), await this.bingoPool(g));
-        this.markHits(g.id, hits, new Set((await this.bingoPool(g)).map((s) => s.id)));
+        const pool = (await this.bingoPool(g)).filter((s) => !s.custom);   // mods mark the squares they added
+        const { hits, state } = hitsFor(await res.json(), pool);
+        this.markHits(g.id, hits, new Set(pool.map((s) => s.id)));
         if (state) this.meta("bingoState:" + g.id, state);
         this.payBingos(g.id, g.name);
       }
