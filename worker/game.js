@@ -870,17 +870,20 @@ export class Game extends DurableObject {
   async bingoGame() {
     let g = JSON.parse(this.meta("bingoGame") || "null");
     if (!g || Date.now() >= tuesday6(g.kick)) {
-      let next;
-      try { next = await this.ramsGame(); }
-      catch (e) {   // ESPN down or refusing us: this week's pick'em polls (posted from GitHub) list the Rams game too
-        console.log("bingoGame", e);
+      // ESPN's team page can keep listing a finished game as "next" for days, so take the first upcoming Rams game
+      // from ESPN or this week's pick'em polls (posted from GitHub), whichever has one.
+      const fresh = (x) => x && x.kick > Date.now() - 4 * 3600_000 && x.id !== g?.id;
+      let next = null;
+      try { const e = await this.ramsGame(); if (fresh(e)) next = e; } catch (e) { console.log("bingoGame espn", e); }
+      if (!next) {
         try {
-          const p = (await getJSON(STATE_URL, { cacheTtl: 120 })).polls?.find((x) => x.rams);
-          if (p && Date.parse(p.kick) > Date.now() - 4 * 3600_000) next = { id: String(p.event_id), name: p.game, kick: Date.parse(p.kick) };
-        } catch {}
-        if (!next) throw new Error("Can't reach the NFL schedule right now, so this week's cards can't open yet. Try again in a bit.");
+          const p = (await getJSON(STATE_URL + "?t=" + Math.floor(Date.now() / 300_000), { cacheTtl: 60 })).polls?.find((x) => x.rams);
+          const e = p && { id: String(p.event_id), name: p.game, kick: Date.parse(p.kick) };
+          if (fresh(e)) next = e;
+        } catch (e) { console.log("bingoGame polls", e); }
       }
-      if (next && next.id !== g?.id) { g = { id: next.id, name: next.name, kick: next.kick }; this.meta("bingoGame", JSON.stringify(g)); }
+      if (!next) throw new Error("This week's Rams game isn't on the schedule yet, so the cards can't open. Try again after the pick'em polls go up.");
+      g = { id: next.id, name: next.name, kick: next.kick }; this.meta("bingoGame", JSON.stringify(g));
     }
     if (g) g.ends = tuesday6(g.kick);
     return g;
