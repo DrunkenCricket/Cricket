@@ -1061,14 +1061,19 @@ export class Game extends DurableObject {
    * The ledger keys keep each card to one payout. Covers card sets dealt in the last 14 days; checks every 10 minutes.
    */
   async bingoSettle() {
-    if (Date.now() - Number(this.meta("bingoSettleAt") || 0) < 10 * 60_000) return;
+    // Free tier allows 50 subrequests per run and the tick uses some, so look up at most 10 games per run and
+    // save each final game's hits; the next run picks up where this one stopped.
+    if (Date.now() - Number(this.meta("bingoSettleAt") || 0) < Number(this.meta("bingoSettleWait") || 10 * 60_000)) return;
+    let budget = 10;
+    this.meta("bingoSettleWait", 10 * 60_000);
     this.meta("bingoSettleAt", Date.now());
     const log = JSON.parse(this.meta("bingoSettleLog") || "{}");
     const sets = this.all("SELECT event_id AS k, COUNT(*) AS n FROM bingo WHERE created > ? GROUP BY event_id", Date.now() - 14 * 86400_000);
     for (const { k: key, n } of sets) {
       if (this.meta("bingoSettled:" + key)) continue;
       const nfl = key.startsWith("nfl:"), gid = nfl ? key.slice(4) : key;
-      const summary = async (ev) => { const r = await fetch(`${ESPN}/summary?event=${ev}`, { cf: { cacheTtl: 60 } }); if (!r.ok) throw new Error(`ESPN ${r.status} for game ${ev}`); return r.json(); };
+      const summary = async (ev) => { budget--; const r = await fetch(`${ESPN}/summary?event=${ev}`, { cf: { cacheTtl: 60 } }); if (!r.ok) throw new Error(`ESPN ${r.status} for game ${ev}`); return r.json(); };
+      if (budget <= 0) { this.meta("bingoSettleWait", 60_000); break; }   // more to do: come back in a minute
       let hits = [], name;
       if (!nfl) {
         const pool = JSON.parse(this.meta("bingoPool2:" + gid) || "[]");
@@ -1081,8 +1086,12 @@ export class Game extends DurableObject {
         for (const s of pool) (byEvent[s.event] ||= []).push(s);
         let done = true;
         for (const [ev, squares] of Object.entries(byEvent)) {
+          const kept = this.meta("bingoSettleEv:" + key + ":" + ev);
+          if (kept) { hits.push(...JSON.parse(kept)); continue; }
+          if (budget <= 0) { done = false; this.meta("bingoSettleWait", 60_000); break; }
           const r = playerHits(await summary(ev), squares);
           if (r.state !== "post") { done = false; break; }
+          this.meta("bingoSettleEv:" + key + ":" + ev, JSON.stringify(r.hits));
           hits.push(...r.hits);
         }
         if (!done) continue;
