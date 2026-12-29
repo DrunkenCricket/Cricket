@@ -859,6 +859,7 @@ export class Game extends DurableObject {
     try { await this.syncVotes(); } catch (e) { console.log("votes", e); }
     const n = await this.resolveProps();
     try { const bg = await this.bingoGame(); await this.bingoUpdate(); await this.weeklyQuestions(bg?.kick > Date.now() ? bg : await this.ramsGame().catch(() => this.nextRamsSleeper())); } catch (e) { console.log("bingo", e); }
+    try { await this.bingoSettle(); } catch (e) { console.log("bingo settle", e); this.meta("bingoSettleErr", String(e.message || e)); }
     try { await this.bracketSettle(); } catch (e) { console.log("bracket", e); }
     return n;
   }
@@ -1054,6 +1055,54 @@ export class Game extends DurableObject {
     const res = await fetch(`${ESPN}/summary?event=${eventId}`, { cf: { cacheTtl: 15 } });
     return explain(await res.json());
   }
+  /**
+   * Final settle, once per card set: when every game a card set covers is final, re-check it against the final
+   * box scores, count every true square right away (no 5-minute wait), keep mod marks, and pay any unpaid bingo.
+   * The ledger keys keep each card to one payout. Covers card sets dealt in the last 14 days; checks every 10 minutes.
+   */
+  async bingoSettle() {
+    if (Date.now() - Number(this.meta("bingoSettleAt") || 0) < 10 * 60_000) return;
+    this.meta("bingoSettleAt", Date.now());
+    const log = JSON.parse(this.meta("bingoSettleLog") || "{}");
+    const sets = this.all("SELECT event_id AS k, COUNT(*) AS n FROM bingo WHERE created > ? GROUP BY event_id", Date.now() - 14 * 86400_000);
+    for (const { k: key, n } of sets) {
+      if (this.meta("bingoSettled:" + key)) continue;
+      const nfl = key.startsWith("nfl:"), gid = nfl ? key.slice(4) : key;
+      const summary = async (ev) => { const r = await fetch(`${ESPN}/summary?event=${ev}`, { cf: { cacheTtl: 60 } }); if (!r.ok) throw new Error(`ESPN ${r.status} for game ${ev}`); return r.json(); };
+      let hits = [], name;
+      if (!nfl) {
+        const pool = JSON.parse(this.meta("bingoPool2:" + gid) || "[]");
+        const sum = await summary(gid), st = sum.header?.competitions?.[0]?.status?.type?.state;
+        if (st !== "post") continue;
+        hits = hitsFor(sum, pool).hits;
+        name = sum.header?.competitions?.[0]?.competitors?.map((c) => c.team?.abbreviation).reverse().join(" @ ") || gid;
+      } else {
+        const { pool = [] } = JSON.parse(this.meta("bingoPoolNfl2:" + gid) || "{}"), byEvent = {};
+        for (const s of pool) (byEvent[s.event] ||= []).push(s);
+        let done = true;
+        for (const [ev, squares] of Object.entries(byEvent)) {
+          const r = playerHits(await summary(ev), squares);
+          if (r.state !== "post") { done = false; break; }
+          hits.push(...r.hits);
+        }
+        if (!done) continue;
+        name = "Rest of NFL bingo";
+      }
+      const old = JSON.parse(this.meta("bingoHits:" + key) || "{}"), at = Date.now() - CONFIRM_MS, before = Object.keys(old).length;
+      for (const id of Object.keys(old)) if (!hits.includes(id) && !id.startsWith("c:") && !this.meta("bingoLocked:" + key + ":" + id)) delete old[id];
+      for (const id of hits) old[id] = Math.min(old[id] ?? at, at);
+      for (const id of Object.keys(old)) old[id] = Math.min(old[id], at);   // the game is over: every mark counts now
+      this.meta("bingoHits:" + key, JSON.stringify(old));
+      const paid = () => this.one("SELECT COUNT(*) AS c FROM ledger WHERE key LIKE ? OR key LIKE ?", `bingo:${key}:%`, `blackout:${key}:%`).c;
+      const p0 = paid();
+      this.payBingos(key, name);
+      log[key] = { name, cards: n, marks: `${before} -> ${Object.keys(old).length}`, newPayouts: paid() - p0, payouts: paid(), at: Date.now() };
+      this.meta("bingoSettled:" + key, 1);
+    }
+    this.meta("bingoSettleLog", JSON.stringify(log));
+    this.meta("bingoSettleErr", "");
+  }
+  bingoSettleReport() { return { log: JSON.parse(this.meta("bingoSettleLog") || "{}"), lastRun: Number(this.meta("bingoSettleAt") || 0), error: this.meta("bingoSettleErr") || null }; }
   /** Mark squares from live games. Runs every minute; each game is checked from kickoff until it's final. */
   async bingoUpdate() {
     const g = JSON.parse(this.meta("bingoGame") || "null");

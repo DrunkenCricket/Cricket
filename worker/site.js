@@ -356,6 +356,7 @@ export async function handleSite(request, env, ctx) {
   }
   if (pathname === "/api/brackets" && env.GAME) return json(await env.GAME.get(env.GAME.idFromName("main")).bracketsPublic(), 60);
   if (pathname === "/api/payouts" && env.GAME) return json(await env.GAME.get(env.GAME.idFromName("main")).payouts(), 0);
+  if (pathname === "/api/bingo/settled" && env.GAME) return json(await env.GAME.get(env.GAME.idFromName("main")).bingoSettleReport(), 0);
   if (pathname === "/api/bingo/why" && env.GAME) {   // what the Rams card's squares see in the live feed (for checking marks)
     const g = env.GAME.get(env.GAME.idFromName("main")), bg = await g.bingoGame();
     return json(bg ? await g.bingoExplain(bg.id) : { error: "no game" }, 0);
