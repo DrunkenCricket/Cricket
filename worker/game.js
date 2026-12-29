@@ -1068,6 +1068,7 @@ export class Game extends DurableObject {
     this.meta("bingoSettleWait", 10 * 60_000);
     this.meta("bingoSettleAt", Date.now());
     const log = JSON.parse(this.meta("bingoSettleLog") || "{}");
+    const skips = {};
     const sets = this.all("SELECT event_id AS k, COUNT(*) AS n FROM bingo WHERE created > ? GROUP BY event_id", Date.now() - 14 * 86400_000);
     for (const { k: key, n } of sets) {
       if (this.meta("bingoSettled:" + key)) continue;
@@ -1078,7 +1079,7 @@ export class Game extends DurableObject {
       if (!nfl) {
         const pool = JSON.parse(this.meta("bingoPool2:" + gid) || "[]");
         const sum = await summary(gid), st = sum.header?.competitions?.[0]?.status?.type?.state;
-        if (st !== "post") continue;
+        if (st !== "post") { skips[key] = `game state ${st || "missing"}`; continue; }
         hits = hitsFor(sum, pool).hits;
         name = sum.header?.competitions?.[0]?.competitors?.map((c) => c.team?.abbreviation).reverse().join(" @ ") || gid;
       } else {
@@ -1094,7 +1095,7 @@ export class Game extends DurableObject {
           this.meta("bingoSettleEv:" + key + ":" + ev, JSON.stringify(r.hits));
           hits.push(...r.hits);
         }
-        if (!done) continue;
+        if (!done) { skips[key] = "games not all final yet"; continue; }
         name = "Rest of NFL bingo";
       }
       const old = JSON.parse(this.meta("bingoHits:" + key) || "{}"), at = Date.now() - CONFIRM_MS, before = Object.keys(old).length;
@@ -1109,9 +1110,11 @@ export class Game extends DurableObject {
       this.meta("bingoSettled:" + key, 1);
     }
     this.meta("bingoSettleLog", JSON.stringify(log));
+    this.meta("bingoSettleSkips", JSON.stringify({ at: Date.now(), sets: sets.map((x) => x.k + " (" + x.n + ")"), skips }));
     this.meta("bingoSettleErr", "");
   }
-  bingoSettleReport() { return { log: JSON.parse(this.meta("bingoSettleLog") || "{}"), lastRun: Number(this.meta("bingoSettleAt") || 0), error: this.meta("bingoSettleErr") || null }; }
+  bingoSettleReport() { return { log: JSON.parse(this.meta("bingoSettleLog") || "{}"), lastRun: Number(this.meta("bingoSettleAt") || 0), error: this.meta("bingoSettleErr") || null, last: JSON.parse(this.meta("bingoSettleSkips") || "null"),
+    bingoGame: JSON.parse(this.meta("bingoGame") || "null"), all: this.all("SELECT event_id AS k, COUNT(*) AS n, MIN(created) AS first FROM bingo GROUP BY event_id ORDER BY first DESC LIMIT 6") }; }
   /** Mark squares from live games. Runs every minute; each game is checked from kickoff until it's final. */
   async bingoUpdate() {
     const g = JSON.parse(this.meta("bingoGame") || "null");
